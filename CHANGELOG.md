@@ -11,6 +11,9 @@
 
 ### Fixed
 
+- Fixed rule-file parsing for feature names containing `node` or `leaf`, including
+  `lymph_nodes`, in selected and extra rules. Sample headers no longer get mistaken
+  for tree records, and colons in feature names are preserved.
 - Fixed parallel hyperparameter search so `n_jobs > 1` selects the best successful
   candidate instead of always using a hard-coded fallback.
 - Implemented the documented `proj_method=None` path and made `ys_oracle` accept

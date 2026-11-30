@@ -58,6 +58,58 @@ Black, Ruff, and mypy run before each commit. The longer non-GUI pytest suite ru
 each push. The hooks use the active development environment, which keeps their dependency
 versions aligned with `pyproject.toml`.
 
+## Preparing the 0.4.1 release
+
+The next test version is `0.4.1.dev3`, following `0.4.1.dev2` on `main`.
+Development tags publish to **TestPyPI** and create a GitHub pre-release;
+the stable `v0.4.1` tag publishes to **PyPI**. Opening or merging a PR does not
+publish either version.
+
+Before a tag is pushed:
+
+1. Merge the reviewed fixes and version change into `main`. Keep the GUI rewrite
+   separate for 0.5.0.
+2. Run the quality checks above, the focused parser regressions with
+   `python -m pytest -q tests/test_visualization.py`, and the relevant full test
+   suite. Build the sdist and wheel with `python -m build --sdist --wheel`, then
+   install and test the wheel in a separate environment.
+3. Check that the chosen version has not already been uploaded to its package
+   index and that its Git tag does not exist. Use the next unused `.devN` if a
+   development version has already been published; do not delete/reuse tags or
+   uploaded versions.
+4. Verify that `app/bellatrex/__version__.py` exactly matches the tag without its
+   `v` prefix. The release workflow also requires the tagged commit to be contained
+   in `main`, including for development tags.
+
+After the candidate PR is merged and these checks pass, publish the test version
+from an up-to-date `main` checkout:
+
+```bash
+git switch main
+git pull --ff-only
+python -c "import runpy; print(runpy.run_path('app/bellatrex/__version__.py')['__version__'])"
+git tag v0.4.1.dev3
+git push origin v0.4.1.dev3
+```
+
+Inspect the `publish` workflow and test the TestPyPI wheel in a fresh environment.
+Install the project's dependencies from PyPI first (for example with
+`python -m pip install .` from this checkout), then install the candidate without
+resolving dependencies against TestPyPI:
+
+```bash
+python -m pip install --index-url https://test.pypi.org/simple/ --no-deps --force-reinstall "bellatrex==0.4.1.dev3"
+```
+
+Run the import and rule-output smoke checks from outside the source checkout so
+they exercise the installed wheel.
+
+For the stable release, prepare a release PR that changes `__version__` to
+`0.4.1`, finalizes the 0.4.1 changelog and repeats the checks. After it merges,
+repeat the tag commands above using `v0.4.1`. The workflow runs its release matrix
+before publishing. `scripts/release.sh` does **not** edit the version string for
+you; commit the correct version through the reviewed PR before using it.
+
 ## Dead-code policy
 
 Ruff blocks unused imports and unused local variables. Broader tools such as Vulture
