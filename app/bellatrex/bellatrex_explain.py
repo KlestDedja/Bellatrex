@@ -48,8 +48,9 @@ class BellatrexExplain:
     verbose : int, default=0
         Verbosity level.  ``0`` = silent; ``1`` = summary; ``>=3`` = detailed.
     proj_method : str or None, default="PCA"
-        Dimensionality-reduction method applied to rule vectors.  ``None``
-        disables projection.
+        ``"PCA"`` projects feature vectors with PCA. ``None`` disables
+        projection. MDS is no longer supported. Setting ``n_dims=None``
+        in ``p_grid`` also disables projection.
     dissim_method : str, default="rules"
         Dissimilarity metric used to compare tree rules.
     feature_represent : str, default="weighted"
@@ -117,6 +118,9 @@ class BellatrexExplain:
 
         if not isinstance(n_jobs, int) or isinstance(n_jobs, bool) or n_jobs < 1:
             raise ValueError("n_jobs must be a positive integer")
+
+        if proj_method not in ("PCA", None):
+            raise ValueError(f"proj_method must be 'PCA' or None; got {proj_method!r}.")
 
         # Initialised by explain(); guards plot/txt methods against being called early.
         self.sample = None
