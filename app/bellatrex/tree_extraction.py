@@ -2,6 +2,7 @@
 # os.environ["OMP_NUM_THREADS"] = "1"
 # os.environ["MKL_NUM_THREADS"] = "1"
 import warnings
+from inspect import signature
 
 import numpy as np
 import pandas as pd
@@ -15,7 +16,6 @@ from sklearn.utils import Bunch
 
 # from .utilities import  frmt_pretty_print
 from .tree_representation_utils import (
-    add_emergency_noise,
     rule_splits_to_vector,
     tree_splits_to_vector,  # tree_vector
 )
@@ -30,6 +30,8 @@ class TreeExtraction:  # is it convenient if it inherits?
     MTC_KEYS = ["multi-l", "multi-label", "mtc", "multi"]
     MTR_KEYS = ["multi-t", "multi-target", "mtr"]
     MSA_KEYS = ["multi-sa", "multi-variate-sa", "mvsa"]
+    COSINE_KEYS = ["fidel-cosine", "cosine", "cos"]
+    L2_KEYS = ["fidel-L2", "L2"]
 
     def __init__(
         self,
@@ -66,6 +68,28 @@ class TreeExtraction:  # is it convenient if it inherits?
         self.final_trees_idx = None  # non extracted yet
         self.cluster_sizes = None  # non extracted yet
         self.output_explain = output_explain
+        self._validate_options()
+
+    def _validate_options(self):
+        """Reject unsupported configuration before starting the candidate search."""
+        options = {
+            "proj_method": (self.proj_method, [None, "PCA", "MDS"]),
+            "dissim_method": (self.dissim_method, ["rules", "trees"]),
+            "feature_represent": (
+                self.feature_represent,
+                ["weighted", "by_samples", "simple"],
+            ),
+            "pre_select_loss": (self.pre_select_loss, self.L2_KEYS + self.COSINE_KEYS),
+            "fidelity_measure": (self.fidelity_measure, self.L2_KEYS + self.COSINE_KEYS),
+        }
+        for name, (value, choices) in options.items():
+            if value not in choices:
+                raise ValueError(f"Unknown {name} value {value!r}. Valid choices: {choices}")
+        if self.pre_select_loss in self.COSINE_KEYS or self.fidelity_measure in self.COSINE_KEYS:
+            if self.set_up in self.SURVIVAL_KEYS or self.clf.n_outputs_ < 2:
+                raise ValueError(
+                    "cosine requires multi-output predictions with at least two outputs."
+                )
 
     # adaptation of n_trees to case where the proportion is given instead, is
     # is handled in the .fit of LocalMethod
@@ -168,9 +192,6 @@ class TreeExtraction:  # is it convenient if it inherits?
         # for MDS, a transformation to distance square matrix is needed first
         elif self.proj_method == "MDS":
             tree_matrix = self.transform_to_symm_matrix(tree_matrix)
-            # in case distances all collapsed to 0
-            if np.abs(tree_matrix).max() < 1e-6:
-                tree_matrix = add_emergency_noise(tree_matrix)
 
         else:
             raise KeyError(f"projection method '{self.proj_method}' not recognised.")
@@ -207,6 +228,8 @@ class TreeExtraction:  # is it convenient if it inherits?
                     max_iter=1000,
                     random_state=TreeExtraction.RAND_SEED,
                 ).fit(proj_trees)
+            if len(np.unique(kmeans.labels_)) != self.n_clusters:
+                raise ValueError("Clustering produced fewer distinct clusters than requested.")
 
         else:  # avoid running K-Means (raises warning)
             # output info in the same format so that the cases are indistinguishable
@@ -249,10 +272,10 @@ class TreeExtraction:  # is it convenient if it inherits?
         if self.pre_select_loss in ["fidel-L2", "L2"]:
             for k in range(self.clf.n_estimators):
                 my_pre_select_loss[k] = np.linalg.norm(rf_pred - tree_preds[k])
-        elif self.pre_select_loss in ["fidel-cosine", "cosine", "cos"]:
-            my_pre_select_loss[k] = cosine_distances(rf_pred, tree_preds[k])
+        elif self.pre_select_loss in self.COSINE_KEYS:
+            my_pre_select_loss = cosine_distances(np.asarray(rf_pred).reshape(1, -1), tree_preds)[0]
         else:
-            raise KeyError("Pre-selection criterion '{}' not recognized")
+            raise ValueError(f"Pre-selection criterion {self.pre_select_loss!r} not recognized")
 
         return my_pre_select_loss, rf_pred
 
@@ -281,7 +304,9 @@ class TreeExtraction:  # is it convenient if it inherits?
         return single_tree_pred
 
     def jaccard_pair_distance(self, tree_1, tree_2):
-        return np.sum(np.minimum(tree_1, tree_2)) / np.sum(np.maximum(tree_1, tree_2))
+        union = np.sum(np.maximum(tree_1, tree_2))
+        # Two stump rules have identical empty representations.
+        return 1.0 if union == 0 else np.sum(np.minimum(tree_1, tree_2)) / union
 
     def transform_to_symm_matrix(self, matrix_df_input):
         # assumes the input is a DataFrame (the DataFrame is create just before this
@@ -333,13 +358,23 @@ class TreeExtraction:  # is it convenient if it inherits?
             proj_trees = m.fit_transform(selected_trees)
 
         elif self.proj_method == "MDS":
-            m = MDS(
+            # Identical rules have an exact zero-distance embedding. Adding
+            # random distance noise can introduce negatives and artificial clusters.
+            if not np.any(selected_trees):
+                return np.zeros((selected_trees.shape[0], true_dims))
+            mds_options = dict(
                 n_components=true_dims,
-                metric=True,
-                max_iter=1000,  # metric=True, sure?
+                n_init=4,
+                max_iter=1000,
                 random_state=TreeExtraction.RAND_SEED,
-                dissimilarity="precomputed",
             )
+            # scikit-learn 1.8 renamed metric/dissimilarity and added init.
+            # Keep the older API for supported versions starting with 1.2.
+            if "metric_mds" in signature(MDS).parameters:
+                mds_options.update(metric_mds=True, metric="precomputed", init="random")
+            else:
+                mds_options.update(metric=True, dissimilarity="precomputed")
+            m = MDS(**mds_options)
             proj_trees = m.fit_transform(selected_trees)
 
         else:  # PCA with n_dims=None, or proj_method=None: keep the original representation
@@ -403,11 +438,16 @@ class TreeExtraction:  # is it convenient if it inherits?
 
         if fidelity_measure in ["fidel-L2", "L2"]:
             return 1 - np.linalg.norm(y_pred - y_local)  # 1 - L2 distance
-        elif fidelity_measure in ["fidel-cosine", "cosine", "cos"]:
-            # it outputs a matrix of distances, we are interested in a 1x1 comparison
-            return 1 - float(cosine_distances(y_pred.reshape(1, -1), y_local.reshape(1, -1)))
+        elif fidelity_measure in self.COSINE_KEYS:
+            y_pred = np.asarray(y_pred).reshape(1, -1)
+            y_local = np.asarray(y_local).reshape(1, -1)
+            if y_pred.size < 2 or y_local.size < 2:
+                raise ValueError(
+                    "cosine requires multi-output predictions with at least two outputs."
+                )
+            return 1 - cosine_distances(y_pred, y_local)[0, 0]
         else:
-            raise KeyError(f"Input {self.fidelity_measure} is not recognised")
+            raise ValueError(f"Fidelity measure {fidelity_measure!r} is not recognised")
 
     #### this code is of poor quality, seldom used ####
     # TODO clean up from this point onwards

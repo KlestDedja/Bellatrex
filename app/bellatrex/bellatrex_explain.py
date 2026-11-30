@@ -1,5 +1,6 @@
 import os
 import warnings
+from copy import copy
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -48,12 +49,13 @@ class BellatrexExplain:
     verbose : int, default=0
         Verbosity level.  ``0`` = silent; ``1`` = summary; ``>=3`` = detailed.
     proj_method : str or None, default="PCA"
-        Dimensionality-reduction method applied to rule vectors.  ``None``
-        disables projection.
+        Dimensionality-reduction method: ``"PCA"``, ``"MDS"``, or ``None``
+        to disable projection.
     dissim_method : str, default="rules"
         Dissimilarity metric used to compare tree rules.
     feature_represent : str, default="weighted"
-        Strategy for building per-tree feature vectors.
+        Strategy for building per-tree feature vectors: ``"weighted"``
+        (alias ``"by_samples"``) or ``"simple"``. Applies to rules and trees.
     p_grid : dict or None, default=None
         Hyperparameter search grid.  Bellatrex selects the combination with
         the highest fidelity to the original model prediction.  Recognised
@@ -67,9 +69,11 @@ class BellatrexExplain:
 
         Pass a subset of keys to override only those defaults.
     pre_select_trees : str, default="L2"
-        Method used to pre-select trees before clustering.
+        Method used to pre-select trees before clustering. ``"cosine"`` (also
+        ``"cos"`` or ``"fidel-cosine"``) requires multi-output predictions.
     fidelity_measure : str, default="L2"
-        Metric used to score candidate hyperparameter combinations.
+        Metric used to score candidate hyperparameter combinations. Cosine
+        requires multi-output predictions; a zero vector has fidelity zero.
     n_jobs : int, default=1
         Number of parallel jobs for the hyperparameter search.  Values > 1
         use thread-based parallelism (experimental).
@@ -123,6 +127,7 @@ class BellatrexExplain:
         self.tuned_method = None
         self.sample_index = None
         self.surrogate_pred_str = None
+        self._is_fitted = False
 
     def _validate_p_grid(self):
         """
@@ -143,7 +148,7 @@ class BellatrexExplain:
 
         if not isinstance(self.p_grid, dict):
             raise ValueError(
-                "p_grid parameter is expected to be a dictionary. Found {type(self.p_grid)} instead."
+                f"p_grid parameter is expected to be a dictionary. Found {type(self.p_grid)} instead."
             )
 
         default_keys = ["n_trees", "n_dims", "n_clusters"]
@@ -281,6 +286,11 @@ class BellatrexExplain:
         - Automatically determines the prediction task ('set_up') based on classifier properties.
         """
 
+        self._is_fitted = False
+        self.sample = None
+        self.tuned_method = None
+        self.sample_index = None
+        self.surrogate_pred_str = None
         if self.force_refit is False and self.is_fitted():
             if self.verbose >= 1:
                 print("Model is already fitted, building explanation.")
@@ -304,6 +314,7 @@ class BellatrexExplain:
             if self.verbose > 0:
                 print(f"Automatically setting prediction task to: {self.set_up}")
 
+        self._is_fitted = True
         return self
 
     def explain(self, X, idx):
@@ -331,6 +342,9 @@ class BellatrexExplain:
 
         Raises
         ------
+        NotFittedError
+            If ``fit()`` has not completed on this explainer, even when the
+            underlying forest is already trained.
         TypeError
             If ``X`` is not a pandas DataFrame.
         IndexError
@@ -339,12 +353,17 @@ class BellatrexExplain:
             If the sample at ``idx`` contains NaN or infinite values, or if the
             column names of ``X`` do not match the feature names seen during fit.
         """
+        if not self._is_fitted:
+            raise NotFittedError("Call fit() on BellatrexExplain before explain().")
+
         if not isinstance(X, pd.DataFrame):
             raise TypeError(
                 "X must be a pandas DataFrame. "
                 "Wrap your array with: pd.DataFrame(X, columns=feature_names)"
             )
 
+        if not isinstance(idx, (int, np.integer)) or isinstance(idx, (bool, np.bool_)):
+            raise TypeError("idx must be an integer positional index.")
         if not (0 <= idx < len(X)):
             raise IndexError(f"idx={idx} is out of bounds for X with {len(X)} rows.")
 
@@ -408,83 +427,42 @@ class BellatrexExplain:
             self.verbose,
         )
 
-        best_params = {
-            "n_clusters": 2,
-            "n_dims": None,
-            "n_trees": 80,
-        }  # fallback if all grid candidates fail
+        # Each candidate owns its state. Keep the winning fitted instance rather
+        # than fitting it again (and potentially producing a different result).
+        def run_candidate(params):
+            candidate = copy(trees_extract).set_params(**params)
+            try:
+                candidate.main_fit()
+                perf = candidate.score(self.fidelity_measure, ys_oracle)
+                if not np.isfinite(perf):
+                    raise ValueError(f"fidelity is not finite: {perf}")
+            except (ConvergenceWarning, ValueError) as exc:
+                # Ordinary warnings remain visible. A caller that promotes a
+                # convergence warning to an exception rejects that candidate.
+                warnings.warn(f"Skipping candidate {params}: {exc}")
+                return -np.inf, params, None
+            return perf, params, candidate
 
         if self.n_jobs == 1:
-            for params in grid_list:
-                try:
-                    candidate = trees_extract.set_params(**params).main_fit()
-                    perf = candidate.score(self.fidelity_measure, ys_oracle)
-                except (ConvergenceWarning, ValueError) as e:
-                    warnings.warn(f"Skipping candidate {params}: {e}")
-                    perf = -np.inf
-
-                if self.verbose >= 5:
-                    print("params:", params)
-                    print(f"fidelity current candidate: {perf:.4f}")
-
-                if perf > best_perf:
-                    best_perf = perf
-                    best_params = params
-
-            if best_perf == -np.inf:
-                raise RuntimeError("No hyperparameter configuration completed successfully.")
-        elif self.n_jobs > 1:
-            # Thread-based parallelism; speed-up is dataset-dependent.
-            def missing_params_dict(given_params, class_instance):
-                param_names = class_instance.__init__.__code__.co_varnames[1:]
-                param_values = {name: getattr(class_instance, name) for name in param_names}
-                missing_params = {
-                    key: value for key, value in param_values.items() if key not in given_params
-                }
-                return missing_params
-
-            provided_params = list(grid_list[0].keys())
-            constant_params = missing_params_dict(provided_params, trees_extract)
-
-            def create_btrex_candidate(constant_params, **params):
-                return TreeExtraction(**constant_params, **params)
-
-            def run_candidate(
-                create_instance_func, fidelity_measure, ys_oracle, constant_params, **params
-            ):
-                try:
-                    etrees_instance = create_instance_func(constant_params, **params)
-                    candidate = etrees_instance.main_fit()
-                    perf = candidate.score(fidelity_measure, ys_oracle)
-                except (ConvergenceWarning, ValueError) as e:
-                    warnings.warn(f"Skipping candidate {params}: {e}")
-                    perf = -np.inf
-                return perf, params
-
+            results = (run_candidate(params) for params in grid_list)
+        else:
             results = Parallel(n_jobs=self.n_jobs, prefer="threads")(
-                delayed(run_candidate)(
-                    create_btrex_candidate,
-                    self.fidelity_measure,
-                    ys_oracle,
-                    constant_params,
-                    **params,
-                )
-                for params in grid_list
+                delayed(run_candidate)(params) for params in grid_list
             )
 
-            perfs, params_list = zip(*results)
+        tuned_method = None
+        for perf, params, candidate in results:
+            if self.verbose >= 5:
+                print("params:", params)
+                print(f"fidelity current candidate: {perf:.4f}")
+            if perf > best_perf:
+                best_perf = perf
+                best_params = params
+                tuned_method = candidate
 
-            finite_scores = np.flatnonzero(np.isfinite(np.asarray(perfs, dtype=float)))
-            if finite_scores.size:
-                best_idx = finite_scores[np.argmax(np.asarray(perfs)[finite_scores])]
-                best_perf = float(perfs[best_idx])
-                best_params = params_list[best_idx]
-
-            if best_perf == -np.inf:
-                raise RuntimeError("No hyperparameter configuration completed successfully.")
-
-        tuned_method = trees_extract.set_params(**best_params).main_fit()
-        tuned_method.sample_score = tuned_method.score(self.fidelity_measure, ys_oracle)
+        if tuned_method is None:
+            raise RuntimeError("No hyperparameter configuration completed successfully.")
+        tuned_method.sample_score = best_perf
 
         # Ensure final_trees_idx and cluster_sizes are not None and are arrays
         if tuned_method.final_trees_idx is not None:

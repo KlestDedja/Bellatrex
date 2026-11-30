@@ -4,6 +4,9 @@
 
 ### Added
 
+- Added regression coverage for cosine pre-selection and fidelity, MDS, full-tree
+  representations, fit lifecycle errors, and serial/parallel candidate failures
+  for the planned 0.4.2 correctness release.
 - Added local pre-commit hooks that mirror the Black, Ruff, mypy, and non-GUI pytest
   checks enforced in CI.
 - Added automated README link validation on documentation changes and before release
@@ -11,6 +14,20 @@
 
 ### Fixed
 
+- Fixed cosine pre-selection to score every tree using prediction vectors, and
+  fixed cosine fidelity with current NumPy and array-like oracle values. Cosine
+  now rejects scalar binary, regression, and survival predictions explicitly.
+- Made `explain()` require a successfully fitted explainer and report invalid
+  sample indices and configuration values clearly.
+- Made serial and parallel searches reject non-finite scores and preserve the
+  fitted winning candidate instead of fitting it a second time.
+- Made MDS handle identical and empty rule representations without NaNs or random
+  distance noise, and use the appropriate MDS API on older and newer scikit-learn
+  versions. Candidates with fewer distinct clusters than requested are
+  skipped; ordinary convergence warnings remain visible, and convergence warnings
+  promoted to exceptions reject the affected candidate.
+- Made `feature_represent="weighted"` and `"by_samples"` equivalent for both rule
+  and full-tree representations, so `dissim_method="trees"` works with defaults.
 - Fixed parallel hyperparameter search so `n_jobs > 1` selects the best successful
   candidate instead of always using a hard-coded fallback.
 - Implemented the documented `proj_method=None` path and made `ys_oracle` accept

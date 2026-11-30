@@ -28,7 +28,7 @@ def tree_splits_to_vector(clf, idx1, split_weight=None):  # it's a SIMILARITY me
     the_tree = clf.estimators_[idx1].tree_  # does it work for both binary and survival data??
     # store feature splits, excluding leafs which have none ( == -1)
     the_splits = the_tree.feature[the_tree.feature > -1]
-    if split_weight == "by_samples":
+    if split_weight in ["by_samples", "weighted"]:
         # store relative n_samples that go across each (internal) node
         the_weights = (the_tree.n_node_samples / the_tree.n_node_samples[0])[the_tree.feature > -1]
     elif split_weight == "simple":
