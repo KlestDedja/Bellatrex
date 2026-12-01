@@ -12,7 +12,7 @@
 ### Fixed
 
 - Fixed cosine pre-selection to score every tree using prediction vectors, and
-  fixed cosine fidelity with current NumPy and array-like oracle values. Cosine
+  fixed cosine and L2 fidelity with current NumPy and array-like oracle values. Cosine
   now rejects scalar binary, regression, and survival predictions explicitly.
 - Made `explain()` require a successfully fitted explainer and report invalid
   sample indices and configuration values clearly.

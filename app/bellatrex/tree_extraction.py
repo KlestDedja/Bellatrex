@@ -437,7 +437,7 @@ class TreeExtraction:  # is it convenient if it inherits?
         # but the scoring measures still work (as for now)
 
         if fidelity_measure in ["fidel-L2", "L2"]:
-            return 1 - np.linalg.norm(y_pred - y_local)  # 1 - L2 distance
+            return 1 - np.linalg.norm(np.asarray(y_pred) - y_local)  # 1 - L2 distance
         elif fidelity_measure in self.COSINE_KEYS:
             y_pred = np.asarray(y_pred).reshape(1, -1)
             y_local = np.asarray(y_local).reshape(1, -1)

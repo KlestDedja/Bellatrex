@@ -69,6 +69,14 @@ def test_cosine_fidelity_accepts_prediction_vectors(monkeypatch, data, oracle, m
     assert candidate.score(metric, oracle) == pytest.approx(expected)
 
 
+def test_l2_fidelity_accepts_series_oracle(data):
+    X, y = data
+    clf = RandomForestRegressor(n_estimators=4, random_state=0).fit(X, np.column_stack([y, -y]))
+    candidate = extraction(clf, X.iloc[[0]]).main_fit()
+    oracle = pd.Series(candidate.local_prediction().ravel())
+    assert candidate.score("L2", oracle) == pytest.approx(1.0)
+
+
 def test_cosine_zero_prediction_vectors_have_zero_fidelity(data):
     X, _ = data
     clf = RandomForestRegressor(n_estimators=4, random_state=0).fit(X, np.zeros((len(X), 2)))
