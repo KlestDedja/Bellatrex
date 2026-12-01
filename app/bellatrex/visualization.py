@@ -473,7 +473,8 @@ def read_rules(file, file_extra=None):
         if rule is not None and _NODE_RECORD.match(line):
             fullrule = line.split(":", 1)[1].strip().rsplit("-->", 1)
             index_thresh = max([fullrule[0].rfind(char) for char in ["=", "<", ">"]])
-            fullrule[0] = fullrule[0][0 : index_thresh + 8]
+            value = fullrule[0][index_thresh + 1 :].split()[0]
+            fullrule[0] = f"{fullrule[0][: index_thresh + 1]} {float(value):.5g}"
             rule.append(fullrule[0])
             # Handle multiple comma-separated predictions
             predictions = fullrule[1].split(",")

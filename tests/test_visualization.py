@@ -135,14 +135,15 @@ def test_read_rules_record_labels(tmp_path):
     rule_file.write_text(
         "lymph_nodes | leaf_area\nRULE WEIGHT: 1.0\nBaseline prediction: 0.5\n"
         "node.   0: lymph_nodes <= 1.5 --> 0.25\n"
-        "node.   1: leaf_area > 2.5 --> 0.75\nleaf.   2:\n",
+        "node.   1: leaf_area > 2.5 --> 0.75\n"
+        "node.   2: income <= 8.44169e+06 --> 0.5\nleaf.   3:\n",
         encoding="utf-8",
     )
     rules, preds, *_ = read_rules(rule_file)
     assert [[c.strip() for c in rule] for rule in rules] == [
-        ["lymph_nodes <= 1.5", "leaf_area > 2.5"]
+        ["lymph_nodes <= 1.5", "leaf_area > 2.5", "income <= 8.4417e+06"]
     ]
-    assert preds == [[0.25, 0.75]]
+    assert preds == [[0.25, 0.75, 0.5]]
 
 
 def test_create_rules_and_plot_with_node_feature_name(tmp_path, monkeypatch):
