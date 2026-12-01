@@ -231,6 +231,19 @@ def test_run_explorer_uses_browser_mode(monkeypatch):
     assert captured["port"] == 8123
 
 
+def test_run_explorer_picks_free_port_and_resets_middleware(monkeypatch):
+    captured = {}
+    monkeypatch.setattr(explorer.ui, "run", lambda root, **kwargs: captured.update(kwargs))
+    monkeypatch.setattr(explorer.app, "middleware_stack", object())
+    monkeypatch.setattr(explorer.app, "user_middleware", [object()])
+
+    explorer.run_explorer(_prepared_plots(), show=False)
+
+    assert isinstance(captured["port"], int) and captured["port"] != 8080
+    assert explorer.app.middleware_stack is None
+    assert explorer.app.user_middleware == []
+
+
 def test_prepare_interactive_plots_rejects_mismatched_projection_rows():
     data = DummyPlotDataBunch()
     data.proj_data = data.proj_data[:2]

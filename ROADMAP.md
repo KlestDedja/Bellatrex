@@ -4,7 +4,7 @@ This file sketches the direction of the project. It is a guidepost, and prioriti
 shift over time.
 
 
-## Immediate goals (v0.4.x patches)
+## Immediate goals (v0.5.x)
 
 - Improve first-click rendering latency and support concurrent explanation sessions.
 - Increase line coverage from roughly 67% to above 80%. The largest gains are still

@@ -38,6 +38,9 @@ compatibility checks for 3.10-3.14, Python 3.10 syntax targets.
 - Rebuilt the interactive explorer as a browser-only NiceGUI page: Plotly now owns the
   colorbars and selected trees open in an in-page dialog. Removed pywebview, subprocess
   payloads, temporary GUI images, and native-window-specific tests.
+  **Breaking:** the `temp_gui_dir` argument is removed (passing it raises `TypeError`),
+  `plot_overview(plot_gui=True)` returns `(None, plots)`, and the GUI must be launched
+  from a standalone script.
 - Made release version comparisons PEP 440-aware and based on PyPI's reported latest
   release rather than unordered JSON keys.
 

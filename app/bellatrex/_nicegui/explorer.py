@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import socket
 
 from nicegui import app, ui
 from nicegui.events import GenericEventArguments
@@ -156,12 +157,22 @@ def run_explorer(
         client.on_delete(stop_if_last_tab_closed)
         build_explorer_page(plots, render_context)
 
-    ui.run(
-        create_page,
-        title="Bellatrex",
-        host="127.0.0.1",
-        port=port,
-        show=show,
-        native=False,
-        reload=False,
-    )
+    if port is None:
+        with socket.socket() as free_socket:
+            free_socket.bind(("127.0.0.1", 0))
+            port = free_socket.getsockname()[1]
+    # ui.run adds middleware; Starlette refuses that once an earlier explorer has run.
+    app.middleware_stack = None
+    app.user_middleware.clear()
+    try:
+        ui.run(
+            create_page,
+            title="Bellatrex",
+            host="127.0.0.1",
+            port=port,
+            show=show,
+            native=False,
+            reload=False,
+        )
+    except KeyboardInterrupt:
+        pass  # let the calling script continue

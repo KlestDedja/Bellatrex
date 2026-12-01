@@ -55,7 +55,7 @@ def render_tree_image(tree_index: str, render_context: dict) -> tuple[bytes, str
         plot_depth = min(tree.tree_.max_depth, max_depth)
 
     smart_height = max(4, 1.5 * (plot_depth + 1))
-    if clf.n_outputs_ > 3:
+    if clf.n_outputs_ > 3 and not hasattr(clf, "unique_times_"):  # not per event time
         smart_height *= 0.92 + 0.08 * clf.n_outputs_
     smart_width = max(10, float(plot_leaves), 2 * smart_height)
 
