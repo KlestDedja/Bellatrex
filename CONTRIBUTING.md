@@ -58,57 +58,38 @@ Black, Ruff, and mypy run before each commit. The longer non-GUI pytest suite ru
 each push. The hooks use the active development environment, which keeps their dependency
 versions aligned with `pyproject.toml`.
 
-## Preparing the 0.4.1 release
+## Releasing
 
-The next test version is `0.4.1.dev3`, following `0.4.1.dev2` on `main`.
-Development tags publish to **TestPyPI** and create a GitHub pre-release;
-the stable `v0.4.1` tag publishes to **PyPI**. Opening or merging a PR does not
-publish either version.
+Pushing a tag starts the `publish` workflow (`.github/workflows/release.yaml`).
+A development tag `vX.Y.Z.devN` publishes to **TestPyPI** and creates a GitHub
+pre-release; a stable tag `vX.Y.Z` publishes to **PyPI** and creates a GitHub
+release. Opening or merging a PR publishes nothing.
 
-Before a tag is pushed:
+The workflow rejects a tag unless its commit is contained in `main` and
+`app/bellatrex/__version__.py` equals the tag without its `v` prefix. A stable
+version must also be newer than the latest one on PyPI. It then runs the full test
+matrix, the GUI tests and the README link check before building and publishing.
 
-1. Merge the reviewed fixes and version change into `main`. Keep the GUI rewrite
-   separate for 0.5.0.
-2. Run the quality checks above, the focused parser regressions with
-   `python -m pytest -q tests/test_visualization.py`, and the relevant full test
-   suite. Build the sdist and wheel with `python -m build --sdist --wheel`, then
-   install and test the wheel in a separate environment.
-3. Check that the chosen version has not already been uploaded to its package
-   index and that its Git tag does not exist. Use the next unused `.devN` if a
-   development version has already been published; do not delete/reuse tags or
-   uploaded versions.
-4. Verify that `app/bellatrex/__version__.py` exactly matches the tag without its
-   `v` prefix. The release workflow also requires the tagged commit to be contained
-   in `main`, including for development tags.
+Before tagging, merge a reviewed PR that sets `__version__`, and check the build
+locally:
 
-After the candidate PR is merged and these checks pass, publish the test version
-from an up-to-date `main` checkout:
+```bash
+pip install build
+python -m build --sdist --wheel
+```
+
+Then tag from an up-to-date `main`:
 
 ```bash
 git switch main
 git pull --ff-only
-python -c "import runpy; print(runpy.run_path('app/bellatrex/__version__.py')['__version__'])"
-git tag v0.4.1.dev3
-git push origin v0.4.1.dev3
+git tag vX.Y.Z.devN
+git push origin vX.Y.Z.devN
 ```
 
-Inspect the `publish` workflow and test the TestPyPI wheel in a fresh environment.
-Install the project's dependencies from PyPI first (for example with
-`python -m pip install .` from this checkout), then install the candidate without
-resolving dependencies against TestPyPI:
-
-```bash
-python -m pip install --index-url https://test.pypi.org/simple/ --no-deps --force-reinstall "bellatrex==0.4.1.dev3"
-```
-
-Run the import and rule-output smoke checks from outside the source checkout so
-they exercise the installed wheel.
-
-For the stable release, prepare a release PR that changes `__version__` to
-`0.4.1`, finalizes the 0.4.1 changelog and repeats the checks. After it merges,
-repeat the tag commands above using `v0.4.1`. The workflow runs its release matrix
-before publishing. `scripts/release.sh` does **not** edit the version string for
-you; commit the correct version through the reviewed PR before using it.
+`scripts/release.sh vX.Y.Z.devN` runs the same commands; it does **not** edit the
+version string. A version already uploaded to TestPyPI or PyPI cannot be uploaded
+again, so use the next unused `.devN` instead.
 
 ## Dead-code policy
 

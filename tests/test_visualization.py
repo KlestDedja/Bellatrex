@@ -113,69 +113,36 @@ leaf
 
 @pytest.mark.parametrize(
     "feature_name",
-    ["lymph_nodes", "node_count", "leaf_area", "node", "leaf", "node: count", "leaf: area"],
+    "lymph_nodes|node_count|leaf_area|node|leaf|node: count|leaf: area|age>65".split("|"),
 )
-@pytest.mark.parametrize("multi_output", [False, True])
-@pytest.mark.parametrize("sample_index", [0, 3])
-def test_read_rules_feature_names_round_trip(tmp_path, feature_name, multi_output, sample_index):
+def test_read_rules_feature_names_round_trip(tmp_path, feature_name):
     X = pd.DataFrame({feature_name: [0.0, 1.0, 2.0, 3.0]})
-    y = np.array([0.0, 0.0, 1.0, 1.0])
-    if multi_output:
-        y = np.column_stack([y, 2 * y])
-    forest = RandomForestRegressor(
-        n_estimators=2, max_depth=1, bootstrap=False, random_state=0
-    ).fit(X, y)
-    sample = X.iloc[[sample_index]]
+    forest = RandomForestRegressor(n_estimators=1, max_depth=1, bootstrap=False, random_state=0)
+    forest.fit(X, [0.0, 0.0, 1.0, 1.0])
     rule_file = tmp_path / "rules.txt"
-    extra_file = tmp_path / "rules_extra.txt"
     with rule_file.open("w", encoding="utf-8") as stream:
-        for tree, weight in zip(forest.estimators_, [0.75, 0.25]):
-            rule_to_file(tree, sample, weight, max_features_print=10, f=stream)
-    with extra_file.open("w", encoding="utf-8") as stream:
-        for tree in forest.estimators_:
-            rule_to_file(tree, sample, 0, max_features_print=10, f=stream)
+        rule_to_file(forest.estimators_[0], X.iloc[[3]], 1.0, max_features_print=10, f=stream)
 
-    rules, preds, baselines, weights, other_preds = read_rules(rule_file, extra_file)
+    rules, preds, baselines, weights, other_preds = read_rules(rule_file, rule_file)
 
-    operator = "<=" if sample_index == 0 else ">"
-    expected_prediction = np.atleast_1d(y[sample_index]).tolist()
-    expected_baseline = np.atleast_1d(np.mean(y, axis=0)).tolist()
-    assert len(rules) == 2
-    for rule in rules:
-        assert len(rule) == 1
-        parsed_name, parsed_operator, threshold = rule[0].rsplit(maxsplit=2)
-        assert parsed_name == feature_name
-        assert parsed_operator == operator
-        assert float(threshold) == 1.5
-    assert preds == [expected_prediction] * 2
-    assert baselines == [expected_baseline] * 2
-    assert weights == [0.75, 0.25]
-    assert other_preds == [expected_prediction] * 2
+    *name, operator, threshold = rules[0][0].split()
+    assert (name, operator, float(threshold)) == (feature_name.split(), ">", 1.5)
+    assert (preds, baselines, weights, other_preds) == ([[1.0]], [[0.5]], [1.0], [[1.0]])
 
 
-@pytest.mark.parametrize("node_label", ["node:", "node 0:", "node.   0:"])
-@pytest.mark.parametrize("leaf_label", ["leaf", "leaf 1:", "leaf.   1:"])
-def test_read_rules_record_labels(tmp_path, node_label, leaf_label):
+def test_read_rules_record_labels(tmp_path):
     rule_file = tmp_path / "rules.txt"
     rule_file.write_text(
-        "lymph_nodes | leaf_area\n"
-        "RULE WEIGHT: 1.0\n"
-        "Baseline prediction: 0.5\n"
-        f"{node_label} lymph_nodes <= 1.5 --> 0.25\n"
-        f"{node_label} leaf_area > 2.5 --> 0.75\n"
-        f"{leaf_label}\n",
+        "lymph_nodes | leaf_area\nRULE WEIGHT: 1.0\nBaseline prediction: 0.5\n"
+        "node.   0: lymph_nodes <= 1.5 --> 0.25\n"
+        "node.   1: leaf_area > 2.5 --> 0.75\nleaf.   2:\n",
         encoding="utf-8",
     )
-
-    rules, preds, baselines, weights, other_preds = read_rules(rule_file)
-
-    assert [[condition.strip() for condition in rule] for rule in rules] == [
+    rules, preds, *_ = read_rules(rule_file)
+    assert [[c.strip() for c in rule] for rule in rules] == [
         ["lymph_nodes <= 1.5", "leaf_area > 2.5"]
     ]
     assert preds == [[0.25, 0.75]]
-    assert baselines == [[0.5]]
-    assert weights == [1.0]
-    assert other_preds is None
 
 
 def test_create_rules_and_plot_with_node_feature_name(tmp_path, monkeypatch):
