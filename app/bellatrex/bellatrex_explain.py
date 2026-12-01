@@ -49,7 +49,7 @@ class BellatrexExplain:
         Verbosity level.  ``0`` = silent; ``1`` = summary; ``>=3`` = detailed.
     proj_method : str or None, default="PCA"
         ``"PCA"`` projects feature vectors with PCA. ``None`` disables
-        projection. MDS is no longer supported. Setting ``n_dims=None``
+        projection. Setting ``n_dims=None``
         in ``p_grid`` also disables projection.
     dissim_method : str, default="rules"
         Dissimilarity metric used to compare tree rules.

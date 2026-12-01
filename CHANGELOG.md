@@ -27,7 +27,6 @@
 - Removed MDS projection and its pairwise-distance and emergency-noise code.
   PCA is the only supported projection; `proj_method=None` and `n_dims=None`
   still disable projection. Unsupported projection names now raise `ValueError`.
-
 - Made tagged releases reject versions that differ from `bellatrex.__version__` or
   point to commits not contained in `main`.
 - Moved the non-GUI pytest hook from the commit stage to the push stage, while keeping
