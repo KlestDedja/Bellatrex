@@ -463,6 +463,10 @@ class BellatrexExplain:
         if tuned_method is None:
             raise RuntimeError("No hyperparameter configuration completed successfully.")
         tuned_method.sample_score = best_perf
+        if "cos" in self.fidelity_measure and not np.any(
+            tuned_method.oracle_prediction() if ys_oracle is None else ys_oracle
+        ):
+            warnings.warn("cosine fidelity is 0: the reference prediction is all zeros.")
 
         # Ensure final_trees_idx and cluster_sizes are not None and are arrays
         if tuned_method.final_trees_idx is not None:

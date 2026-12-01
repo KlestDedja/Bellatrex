@@ -445,8 +445,6 @@ class TreeExtraction:  # is it convenient if it inherits?
                 raise ValueError(
                     "cosine requires multi-output predictions with at least two outputs."
                 )
-            if not y_pred.any():
-                warnings.warn("cosine fidelity is 0: the reference prediction is all zeros.")
             return 1 - cosine_distances(y_pred, y_local)[0, 0]
         else:
             raise ValueError(f"Fidelity measure {fidelity_measure!r} is not recognised")

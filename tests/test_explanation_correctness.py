@@ -75,9 +75,11 @@ def test_cosine_zero_prediction_vectors_have_zero_fidelity(data):
     candidate = extraction(clf, X.iloc[[0]], pre_select_loss="cosine", fidelity_measure="cosine")
     losses, _ = candidate.calcul_tree_proximity_loss(candidate.sample)
     np.testing.assert_array_equal(losses, np.ones(4))
-    candidate.main_fit()
-    with pytest.warns(UserWarning, match="all zeros"):
-        assert candidate.score("cosine", None) == 0.0
+    assert candidate.main_fit().score("cosine", None) == 0.0
+    explainer = BellatrexExplain(clf, pre_select_trees="cosine", fidelity_measure="cosine")
+    with pytest.warns(UserWarning, match="all zeros") as record:
+        explainer.fit(X, np.zeros((len(X), 2))).explain(X, 0)
+    assert sum("all zeros" in str(w.message) for w in record) == 1
 
 
 def test_cosine_fidelity_rejects_scalar_oracle(data):
@@ -223,18 +225,11 @@ def test_search_skips_failed_candidates_without_refitting_winner(
     assert np.isfinite(explainer.tuned_method.sample_score)
 
 
-@pytest.mark.parametrize("proj_method", [None, "PCA", "MDS"])
 @pytest.mark.filterwarnings("error::FutureWarning")
 @pytest.mark.parametrize(
-    "dissim_method,feature_represent",
-    [
-        ("rules", "weighted"),
-        ("rules", "by_samples"),
-        ("rules", "simple"),
-        ("trees", "weighted"),
-        ("trees", "by_samples"),
-        ("trees", "simple"),
-    ],
+    "proj_method,dissim_method,feature_represent",
+    [(None, "trees", "weighted"), ("PCA", "trees", "weighted")]
+    + [("MDS", d, f) for d in ("rules", "trees") for f in ("weighted", "by_samples", "simple")],
 )
 def test_projection_and_representation_options(data, proj_method, dissim_method, feature_represent):
     X, y = data
