@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import socket
+import threading
 
 from nicegui import app, ui
 from nicegui.events import GenericEventArguments
@@ -12,6 +14,7 @@ from .models import InteractPlot
 from .rendering import build_plotly_figure, print_tree_rule, render_tree_image
 
 _TRANSPARENT_PIXEL = "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="
+_NO_CLIENT_TIMEOUT = 60.0  # seconds to wait for a first browser tab
 
 
 def extract_click_selection(args: object) -> tuple[str | None, str]:
@@ -140,6 +143,15 @@ def run_explorer(
     show: bool = True,
 ) -> None:
     """Run until the last explorer tab closes, or the user presses Ctrl+C."""
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        pass
+    else:
+        raise RuntimeError(
+            "The Bellatrex explorer must be started from a standalone Python script, "
+            "not from Jupyter or another running event loop."
+        )
     connected_clients: set[str] = set()
 
     def create_page():
@@ -157,6 +169,13 @@ def run_explorer(
         client.on_delete(stop_if_last_tab_closed)
         build_explorer_page(plots, render_context)
 
+    def stop_if_nobody_connected():
+        if not connected_clients:
+            print(
+                f"Bellatrex explorer: no browser connected in {_NO_CLIENT_TIMEOUT:g} s, stopping."
+            )
+            app.shutdown()
+
     if port is None:
         with socket.socket() as free_socket:
             free_socket.bind(("127.0.0.1", 0))
@@ -164,6 +183,9 @@ def run_explorer(
     # ui.run adds middleware; Starlette refuses that once an earlier explorer has run.
     app.middleware_stack = None
     app.user_middleware.clear()
+    # A thread timer, cancelled below: app.timer/on_startup would live on in later runs.
+    no_client_timer = threading.Timer(_NO_CLIENT_TIMEOUT, stop_if_nobody_connected)
+    no_client_timer.start()
     try:
         ui.run(
             create_page,
@@ -176,3 +198,5 @@ def run_explorer(
         )
     except KeyboardInterrupt:
         pass  # let the calling script continue
+    finally:
+        no_client_timer.cancel()

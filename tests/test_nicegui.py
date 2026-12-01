@@ -1,4 +1,5 @@
 import asyncio
+import threading
 
 import numpy as np
 import pandas as pd
@@ -244,6 +245,25 @@ def test_run_explorer_picks_free_port_and_resets_middleware(monkeypatch):
     assert explorer.app.user_middleware == []
 
 
+def test_run_explorer_stops_when_no_browser_connects(monkeypatch):
+    stopped = threading.Event()
+    monkeypatch.setattr(explorer, "_NO_CLIENT_TIMEOUT", 0.01)
+    monkeypatch.setattr(explorer.app, "shutdown", stopped.set)
+    monkeypatch.setattr(explorer.ui, "run", lambda root, **kwargs: stopped.wait(2))
+
+    explorer.run_explorer(_prepared_plots(), show=False)
+
+    assert stopped.is_set()
+
+
+def test_run_explorer_rejects_running_event_loop():
+    async def call():
+        explorer.run_explorer(_prepared_plots(), show=False)
+
+    with pytest.raises(RuntimeError, match="standalone Python script"):
+        asyncio.run(call())
+
+
 def test_prepare_interactive_plots_rejects_mismatched_projection_rows():
     data = DummyPlotDataBunch()
     data.proj_data = data.proj_data[:2]
@@ -307,7 +327,8 @@ async def test_explorer_cache_is_scoped_to_each_page():
     assert render_calls == ["1", "1"]
 
 
-def _standalone_page(monkeypatch):
+@pytest.fixture
+def standalone_page(monkeypatch):  # sync fixture: run_explorer refuses a running event loop
     roots = []
     with monkeypatch.context() as patch:
         patch.setattr(explorer.ui, "run", lambda root, **kwargs: roots.append(root))
@@ -317,10 +338,10 @@ def _standalone_page(monkeypatch):
 
 @requires_simulator
 @pytest.mark.anyio
-async def test_standalone_exits_after_last_tab_disconnects(monkeypatch):
+async def test_standalone_exits_after_last_tab_disconnects(monkeypatch, standalone_page):
     shutdown_calls = []
     monkeypatch.setattr(explorer.app, "shutdown", lambda: shutdown_calls.append(True))
-    async with user_simulation(root=_standalone_page(monkeypatch)) as user:
+    async with user_simulation(root=standalone_page) as user:
         assert shutdown_calls == []
         client = await user.open("/")
         client.handle_disconnect(next(iter(client._socket_to_document_id)))
@@ -332,10 +353,10 @@ async def test_standalone_exits_after_last_tab_disconnects(monkeypatch):
 
 @requires_simulator
 @pytest.mark.anyio
-async def test_standalone_refresh_and_other_tabs_keep_server_running(monkeypatch):
+async def test_standalone_refresh_and_other_tabs_keep_server_running(monkeypatch, standalone_page):
     shutdown_calls = []
     monkeypatch.setattr(explorer.app, "shutdown", lambda: shutdown_calls.append(True))
-    async with user_simulation(root=_standalone_page(monkeypatch)) as user:
+    async with user_simulation(root=standalone_page) as user:
         original = await user.open("/")
         original.handle_disconnect(next(iter(original._socket_to_document_id)))
         refreshed = await user.open("/")
