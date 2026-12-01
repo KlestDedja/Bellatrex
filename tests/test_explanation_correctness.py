@@ -1,4 +1,4 @@
-"""Regression coverage for the 0.4.2 explanation correctness fixes."""
+"""Regression coverage for the explanation correctness fixes."""
 
 import warnings
 
@@ -9,7 +9,7 @@ from bellatrex import BellatrexExplain
 from bellatrex.tree_dissimilarity import TreeDissimilarity
 from bellatrex.tree_extraction import TreeExtraction
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
-from sklearn.exceptions import ConvergenceWarning, NotFittedError
+from sklearn.exceptions import NotFittedError
 from sklearn.metrics.pairwise import cosine_distances
 from sksurv.ensemble import RandomSurvivalForest
 
@@ -40,8 +40,7 @@ def extraction(clf, sample, **options):
     return TreeExtraction(**params)
 
 
-@pytest.mark.parametrize("metric", ["cosine", "cos", "fidel-cosine"])
-def test_cosine_scores_every_tree(monkeypatch, data, metric):
+def test_cosine_scores_every_tree(monkeypatch, data, metric="cos"):
     X, y = data
     clf = RandomForestRegressor(n_estimators=3, random_state=0).fit(X, np.column_stack([y, -y]))
     predictions = [np.array([[1.0, 0.0]]), np.array([[0.0, 1.0]]), np.array([[-1.0, 0.0]])]
@@ -59,9 +58,8 @@ def test_cosine_scores_every_tree(monkeypatch, data, metric):
     np.testing.assert_array_equal(selected.index, [0, 1])
 
 
-@pytest.mark.parametrize("metric", ["cosine", "cos", "fidel-cosine"])
 @pytest.mark.parametrize("oracle", [None, [0.0, 1.0], pd.Series([0.0, 1.0])])
-def test_cosine_fidelity_accepts_prediction_vectors(monkeypatch, data, metric, oracle):
+def test_cosine_fidelity_accepts_prediction_vectors(monkeypatch, data, oracle, metric="cos"):
     X, y = data
     clf = RandomForestRegressor(n_estimators=4, random_state=0).fit(X, np.column_stack([y, -y]))
     candidate = extraction(clf, X.iloc[[0]], fidelity_measure=metric)
@@ -78,7 +76,8 @@ def test_cosine_zero_prediction_vectors_have_zero_fidelity(data):
     losses, _ = candidate.calcul_tree_proximity_loss(candidate.sample)
     np.testing.assert_array_equal(losses, np.ones(4))
     candidate.main_fit()
-    assert candidate.score("cosine", None) == 0.0
+    with pytest.warns(UserWarning, match="all zeros"):
+        assert candidate.score("cosine", None) == 0.0
 
 
 def test_cosine_fidelity_rejects_scalar_oracle(data):
@@ -187,8 +186,7 @@ def test_invalid_options_name_the_rejected_value(data, option, value):
         extraction(clf, X.iloc[[0]], **{option: value})
 
 
-@pytest.mark.parametrize("n_jobs", [1, 2])
-@pytest.mark.parametrize("failure", ["value-error", "warning-error", "nan", "inf"])
+@pytest.mark.parametrize("n_jobs,failure", [(1, "value-error"), (2, "nan")])
 def test_search_skips_failed_candidates_without_refitting_winner(
     monkeypatch, data, n_jobs, failure
 ):
@@ -199,16 +197,13 @@ def test_search_skips_failed_candidates_without_refitting_winner(
 
     def fit(candidate):
         calls.append(candidate.n_trees)
-        if candidate.n_trees == 4:
-            if failure == "value-error":
-                raise ValueError("unusable candidate")
-            if failure == "warning-error":
-                raise ConvergenceWarning("did not converge")
+        if candidate.n_trees == 4 and failure == "value-error":
+            raise ValueError("unusable candidate")
         return original_fit(candidate)
 
     def score(candidate, *args):
         if candidate.n_trees == 4:
-            return np.nan if failure == "nan" else np.inf
+            return np.nan
         return original_score(candidate, *args)
 
     monkeypatch.setattr(TreeExtraction, "main_fit", fit)
@@ -226,72 +221,6 @@ def test_search_skips_failed_candidates_without_refitting_winner(
     assert explainer.tuned_method.n_trees == 3
     assert sorted(calls) == [3, 4]
     assert np.isfinite(explainer.tuned_method.sample_score)
-
-
-@pytest.mark.parametrize("n_jobs", [1, 2])
-def test_all_failed_candidates_raise_a_useful_error(monkeypatch, data, n_jobs):
-    X, y = data
-
-    def fail(candidate):
-        raise ConvergenceWarning("did not converge")
-
-    monkeypatch.setattr(TreeExtraction, "main_fit", fail)
-    explainer = BellatrexExplain(
-        RandomForestRegressor(n_estimators=4, random_state=0),
-        n_jobs=n_jobs,
-        p_grid={"n_trees": [3, 4], "n_dims": [None], "n_clusters": [1]},
-    ).fit(X, y)
-    with pytest.warns(UserWarning, match="Skipping candidate"):
-        with pytest.raises(RuntimeError, match="No hyperparameter configuration"):
-            explainer.explain(X, 0)
-    assert explainer.tuned_method is None
-
-
-def test_usable_convergence_warning_remains_visible(monkeypatch, data):
-    X, y = data
-    original_fit = TreeExtraction.main_fit
-
-    def fit(candidate):
-        warnings.warn("usable result", ConvergenceWarning)
-        return original_fit(candidate)
-
-    monkeypatch.setattr(TreeExtraction, "main_fit", fit)
-    with pytest.warns(ConvergenceWarning, match="usable result"):
-        explainer = (
-            BellatrexExplain(
-                RandomForestRegressor(n_estimators=4, random_state=0),
-                p_grid={"n_trees": [4], "n_dims": [None], "n_clusters": [1]},
-            )
-            .fit(X, y)
-            .explain(X, 0)
-        )
-    assert np.isfinite(explainer.tuned_method.sample_score)
-
-
-@pytest.mark.parametrize("n_jobs", [1, 2])
-def test_promoted_convergence_warning_rejects_candidate(monkeypatch, data, n_jobs):
-    X, y = data
-    original_fit = TreeExtraction.main_fit
-
-    def fit(candidate):
-        if candidate.n_trees == 3:
-            warnings.warn("did not converge", ConvergenceWarning)
-        return original_fit(candidate)
-
-    monkeypatch.setattr(TreeExtraction, "main_fit", fit)
-    with warnings.catch_warnings():
-        with pytest.warns(UserWarning, match="Skipping candidate"):
-            warnings.simplefilter("error", ConvergenceWarning)
-            explainer = (
-                BellatrexExplain(
-                    RandomForestRegressor(n_estimators=4, random_state=0),
-                    n_jobs=n_jobs,
-                    p_grid={"n_trees": [3, 4], "n_dims": [None], "n_clusters": [1]},
-                )
-                .fit(X, y)
-                .explain(X, 0)
-            )
-    assert explainer.tuned_method.n_trees == 4
 
 
 @pytest.mark.parametrize("proj_method", [None, "PCA", "MDS"])

@@ -4,9 +4,6 @@
 
 ### Added
 
-- Added regression coverage for cosine pre-selection and fidelity, MDS, full-tree
-  representations, fit lifecycle errors, and serial/parallel candidate failures
-  for the planned 0.4.2 correctness release.
 - Added local pre-commit hooks that mirror the Black, Ruff, mypy, and non-GUI pytest
   checks enforced in CI.
 - Added automated README link validation on documentation changes and before release
@@ -19,6 +16,9 @@
   now rejects scalar binary, regression, and survival predictions explicitly.
 - Made `explain()` require a successfully fitted explainer and report invalid
   sample indices and configuration values clearly.
+- `explain()` now requires an integer positional index `idx`; floats such as `3.0`
+  are rejected.
+- Cosine fidelity warns when the reference prediction vector is all zeros.
 - Made serial and parallel searches reject non-finite scores and preserve the
   fitted winning candidate instead of fitting it a second time.
 - Made MDS handle identical and empty rule representations without NaNs or random
