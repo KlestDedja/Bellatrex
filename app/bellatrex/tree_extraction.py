@@ -30,6 +30,8 @@ class TreeExtraction:  # is it convenient if it inherits?
     MTC_KEYS = ["multi-l", "multi-label", "mtc", "multi"]
     MTR_KEYS = ["multi-t", "multi-target", "mtr"]
     MSA_KEYS = ["multi-sa", "multi-variate-sa", "mvsa"]
+    COSINE_KEYS = ["fidel-cosine", "cosine", "cos"]
+    L2_KEYS = ["fidel-L2", "L2"]
 
     def __init__(
         self,
@@ -66,6 +68,28 @@ class TreeExtraction:  # is it convenient if it inherits?
         self.final_trees_idx = None  # non extracted yet
         self.cluster_sizes = None  # non extracted yet
         self.output_explain = output_explain
+        self._validate_options()
+
+    def _validate_options(self):
+        """Reject unsupported configuration before starting the candidate search."""
+        options = {
+            "proj_method": (self.proj_method, [None, "PCA"]),
+            "dissim_method": (self.dissim_method, ["rules", "trees"]),
+            "feature_represent": (
+                self.feature_represent,
+                ["weighted", "by_samples", "simple"],
+            ),
+            "pre_select_loss": (self.pre_select_loss, self.L2_KEYS + self.COSINE_KEYS),
+            "fidelity_measure": (self.fidelity_measure, self.L2_KEYS + self.COSINE_KEYS),
+        }
+        for name, (value, choices) in options.items():
+            if value not in choices:
+                raise ValueError(f"Unknown {name} value {value!r}. Valid choices: {choices}")
+        if self.pre_select_loss in self.COSINE_KEYS or self.fidelity_measure in self.COSINE_KEYS:
+            if self.set_up in self.SURVIVAL_KEYS or self.clf.n_outputs_ < 2:
+                raise ValueError(
+                    "cosine requires multi-output predictions with at least two outputs."
+                )
 
     # adaptation of n_trees to case where the proportion is given instead, is
     # is handled in the .fit of LocalMethod
@@ -207,6 +231,8 @@ class TreeExtraction:  # is it convenient if it inherits?
                     max_iter=1000,
                     random_state=TreeExtraction.RAND_SEED,
                 ).fit(proj_trees)
+            if len(np.unique(kmeans.labels_)) != self.n_clusters:
+                raise ValueError("Clustering produced fewer distinct clusters than requested.")
 
         else:  # avoid running K-Means (raises warning)
             # output info in the same format so that the cases are indistinguishable
@@ -249,10 +275,10 @@ class TreeExtraction:  # is it convenient if it inherits?
         if self.pre_select_loss in ["fidel-L2", "L2"]:
             for k in range(self.clf.n_estimators):
                 my_pre_select_loss[k] = np.linalg.norm(rf_pred - tree_preds[k])
-        elif self.pre_select_loss in ["fidel-cosine", "cosine", "cos"]:
-            my_pre_select_loss[k] = cosine_distances(rf_pred, tree_preds[k])
+        elif self.pre_select_loss in self.COSINE_KEYS:
+            my_pre_select_loss = cosine_distances(np.asarray(rf_pred).reshape(1, -1), tree_preds)[0]
         else:
-            raise KeyError("Pre-selection criterion '{}' not recognized")
+            raise ValueError(f"Pre-selection criterion {self.pre_select_loss!r} not recognized")
 
         return my_pre_select_loss, rf_pred
 
@@ -402,12 +428,17 @@ class TreeExtraction:  # is it convenient if it inherits?
         # but the scoring measures still work (as for now)
 
         if fidelity_measure in ["fidel-L2", "L2"]:
-            return 1 - np.linalg.norm(y_pred - y_local)  # 1 - L2 distance
-        elif fidelity_measure in ["fidel-cosine", "cosine", "cos"]:
-            # it outputs a matrix of distances, we are interested in a 1x1 comparison
-            return 1 - float(cosine_distances(y_pred.reshape(1, -1), y_local.reshape(1, -1)))
+            return 1 - np.linalg.norm(np.asarray(y_pred) - y_local)  # 1 - L2 distance
+        elif fidelity_measure in self.COSINE_KEYS:
+            y_pred = np.asarray(y_pred).reshape(1, -1)
+            y_local = np.asarray(y_local).reshape(1, -1)
+            if y_pred.size < 2 or y_local.size < 2:
+                raise ValueError(
+                    "cosine requires multi-output predictions with at least two outputs."
+                )
+            return 1 - cosine_distances(y_pred, y_local)[0, 0]
         else:
-            raise KeyError(f"Input {self.fidelity_measure} is not recognised")
+            raise ValueError(f"Fidelity measure {fidelity_measure!r} is not recognised")
 
     #### this code is of poor quality, seldom used ####
     # TODO clean up from this point onwards
