@@ -8,14 +8,12 @@ import pandas as pd
 import sksurv
 from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
-from sklearn.manifold import MDS  # , TSNE
 from sklearn.metrics.pairwise import cosine_distances
 from sklearn.neighbors import KDTree
 from sklearn.utils import Bunch
 
 # from .utilities import  frmt_pretty_print
 from .tree_representation_utils import (
-    add_emergency_noise,
     rule_splits_to_vector,
     tree_splits_to_vector,  # tree_vector
 )
@@ -101,8 +99,8 @@ class TreeExtraction:  # is it convenient if it inherits?
         the steps are:
             - tree_matrix is build, and tree "local loss"(1-faithfulness)
             is calculated
-            - pre_selection_trees phase selects top \\lambda trees ( tunable)
-            - dim_reduction performs MDS to reduce dimensionality (tunable)
+            - pre-selection selects the trees closest to the forest prediction
+            - dim_reduction performs optional PCA to reduce dimensionality (tunable)
             - cluster_and-extract performs K-means and selects trees closest
             to each cluster center, also outputs cluster sizes
             - local predict performs the weighted avergae of the extracted
@@ -159,29 +157,8 @@ class TreeExtraction:  # is it convenient if it inherits?
                 )
             tree_matrix = pd.DataFrame.from_dict(dict_trees, "index")
 
-        # for PCA, the tree_representation is enough: tree_vector / rule_vector,
-        # therefore, no pairwise distance is needed
-
-        if self.proj_method in ("PCA", None):
-            pass  # no pairwise distance calculation
-
-        # for MDS, a transformation to distance square matrix is needed first
-        elif self.proj_method == "MDS":
-            tree_matrix = self.transform_to_symm_matrix(tree_matrix)
-            # in case distances all collapsed to 0
-            if np.abs(tree_matrix).max() < 1e-6:
-                tree_matrix = add_emergency_noise(tree_matrix)
-
-        else:
-            raise KeyError(f"projection method '{self.proj_method}' not recognised.")
-
-        # by now, the tree_matrix has been computed and is in the appropriate format (symmetric)
-
-        # dim_reduction inherits self.n_dims and self.proj_method
-        # dim_reduction calls either PCA or MDS, according to proj-method variable
-        proj_trees = self.dim_reduction(
-            tree_matrix
-        )  # from pandas to numpy. Indexes stored in Bunch
+        # Project feature vectors directly; retain original tree indices in the Bunch.
+        proj_trees = self.dim_reduction(tree_matrix)
 
         # clustering step (indices retained in Bunch object)
         selected_bunch = Bunch(
@@ -193,7 +170,6 @@ class TreeExtraction:  # is it convenient if it inherits?
             rf_pred=rf_pred,
             set_up=self.set_up,
         )
-        # numpy 2d-array (lambda,2), (lambda, lambda), orig. indices, losses
         if self.n_clusters > 1:  # K-Means is performed on the projected trees
             with (
                 warnings.catch_warnings()
@@ -280,72 +256,19 @@ class TreeExtraction:  # is it convenient if it inherits?
 
         return single_tree_pred
 
-    def jaccard_pair_distance(self, tree_1, tree_2):
-        return np.sum(np.minimum(tree_1, tree_2)) / np.sum(np.maximum(tree_1, tree_2))
-
-    def transform_to_symm_matrix(self, matrix_df_input):
-        # assumes the input is a DataFrame (the DataFrame is create just before this
-        # function is called, so I wouldn't even bother checking for type
-        matrix_input = matrix_df_input.values  # to np.ndarray
-
-        # assumes each ROW corresponds to a representation of a tree
-        size = matrix_input.shape[0]
-        A = np.zeros([size, size])  # this part can be optmisied (and double checked)
-
-        for i in range(size):
-            for j in range(i + 1):
-                A[i, j] = 1 - self.jaccard_pair_distance(
-                    matrix_input[i], matrix_input[j]
-                )  # 1-Jacc for dissimilarity
-                A[j, i] = A[i, j]
-        return A  # no need to store DataFrame, the original indeces
-        # are stored in some selected_indeces and in the soon to appear selected_bunch object
-        # return pd.DataFrame(A, columns=matrix_df_input.columns,
-        #                    index=matrix_df_input.columns)
-
-    def pre_selection_trees(self, tree_matrix):
-        tree_prox_loss = tree_matrix.loss_loss
-        selected_trees_idx = np.argsort(tree_prox_loss)[: self.n_trees]  # first sort all trees
-
-        selected_tree_losses = np.sort(tree_prox_loss)[: self.n_trees]  # get LOWEST loss
-        selected_trees = tree_matrix.matrix.reindex(index=selected_trees_idx).reindex(
-            columns=selected_trees_idx
-        )
-        selected_bunch = Bunch(trees=selected_trees, loss=selected_tree_losses)
-        return selected_bunch
-
     def dim_reduction(self, selected_trees):
+        """Apply PCA to feature vectors, or retain them when projection is disabled."""
+        if self.proj_method not in ("PCA", None):
+            raise ValueError(f"proj_method must be 'PCA' or None; got {self.proj_method!r}.")
+        if self.proj_method is None or self.n_dims is None:
+            return selected_trees
 
-        # setting up "true" number of output dimensions, furtrmore
-        # prevent errors from raising if n_dims > n_samples
-        if self.n_dims is None:  # useful for MDS only (PCA can skip this part)
-            true_dims = min(selected_trees.shape[0], selected_trees.shape[1])  # keep all dimensions
-        elif self.n_dims >= 1:  # should not be needed, but sometimes it is...
-            true_dims = min(self.n_dims, selected_trees.shape[0], selected_trees.shape[1])
-        else:
-            true_dims = (
-                self.n_dims
-            )  # follows sklearn's implementation (amount of explained variance)
-
-        # apply the dim reduciton method from the candidate ETrees object
-        if self.proj_method == "PCA" and self.n_dims is not None:  # if None, skip completely
-            m = PCA(n_components=true_dims, random_state=TreeExtraction.RAND_SEED)
-            proj_trees = m.fit_transform(selected_trees)
-
-        elif self.proj_method == "MDS":
-            m = MDS(
-                n_components=true_dims,
-                metric=True,
-                max_iter=1000,  # metric=True, sure?
-                random_state=TreeExtraction.RAND_SEED,
-                dissimilarity="precomputed",
-            )
-            proj_trees = m.fit_transform(selected_trees)
-
-        else:  # PCA with n_dims=None, or proj_method=None: keep the original representation
-            proj_trees = selected_trees
-
-        return proj_trees
+        # Integer component counts cannot exceed either matrix dimension.
+        # Fractions retain sklearn's explained-variance semantics.
+        true_dims = min(self.n_dims, *selected_trees.shape) if self.n_dims >= 1 else self.n_dims
+        return PCA(n_components=true_dims, random_state=self.RAND_SEED).fit_transform(
+            selected_trees
+        )
 
     def extract_final_trees(self, proj_trees_data, origin_indeces, kmeans):
 
