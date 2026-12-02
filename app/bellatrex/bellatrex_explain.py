@@ -532,7 +532,8 @@ class BellatrexExplain:
 
         With ``plot_gui=True``, ``show=False`` prepares plot data without starting a
         server. Otherwise it runs until the last explorer tab closes, allowing a short
-        reconnection grace period for page refreshes. Ctrl+C remains a fallback.
+        reconnection grace period for page refreshes, or after 60 s if no tab connects.
+        Ctrl+C remains a fallback.
         ``plot_max_depth`` limits selected tree images.
         """
 
