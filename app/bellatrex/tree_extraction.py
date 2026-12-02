@@ -2,7 +2,6 @@
 # os.environ["OMP_NUM_THREADS"] = "1"
 # os.environ["MKL_NUM_THREADS"] = "1"
 import warnings
-from inspect import signature
 
 import numpy as np
 import pandas as pd
@@ -16,6 +15,7 @@ from sklearn.utils import Bunch
 
 # from .utilities import  frmt_pretty_print
 from .tree_representation_utils import (
+    add_emergency_noise,
     rule_splits_to_vector,
     tree_splits_to_vector,  # tree_vector
 )
@@ -73,7 +73,7 @@ class TreeExtraction:  # is it convenient if it inherits?
     def _validate_options(self):
         """Reject unsupported configuration before starting the candidate search."""
         options = {
-            "proj_method": (self.proj_method, [None, "PCA", "MDS"]),
+            "proj_method": (self.proj_method, [None, "PCA"]),
             "dissim_method": (self.dissim_method, ["rules", "trees"]),
             "feature_represent": (
                 self.feature_represent,
@@ -192,6 +192,9 @@ class TreeExtraction:  # is it convenient if it inherits?
         # for MDS, a transformation to distance square matrix is needed first
         elif self.proj_method == "MDS":
             tree_matrix = self.transform_to_symm_matrix(tree_matrix)
+            # in case distances all collapsed to 0
+            if np.abs(tree_matrix).max() < 1e-6:
+                tree_matrix = add_emergency_noise(tree_matrix)
 
         else:
             raise KeyError(f"projection method '{self.proj_method}' not recognised.")
@@ -304,9 +307,7 @@ class TreeExtraction:  # is it convenient if it inherits?
         return single_tree_pred
 
     def jaccard_pair_distance(self, tree_1, tree_2):
-        union = np.sum(np.maximum(tree_1, tree_2))
-        # Two stump rules have identical empty representations.
-        return 1.0 if union == 0 else np.sum(np.minimum(tree_1, tree_2)) / union
+        return np.sum(np.minimum(tree_1, tree_2)) / np.sum(np.maximum(tree_1, tree_2))
 
     def transform_to_symm_matrix(self, matrix_df_input):
         # assumes the input is a DataFrame (the DataFrame is create just before this
@@ -358,23 +359,13 @@ class TreeExtraction:  # is it convenient if it inherits?
             proj_trees = m.fit_transform(selected_trees)
 
         elif self.proj_method == "MDS":
-            # Identical rules have an exact zero-distance embedding. Adding
-            # random distance noise can introduce negatives and artificial clusters.
-            if not np.any(selected_trees):
-                return np.zeros((selected_trees.shape[0], true_dims))
-            mds_options = dict(
+            m = MDS(
                 n_components=true_dims,
-                n_init=4,
-                max_iter=1000,
+                metric=True,
+                max_iter=1000,  # metric=True, sure?
                 random_state=TreeExtraction.RAND_SEED,
+                dissimilarity="precomputed",
             )
-            # scikit-learn 1.8 renamed metric/dissimilarity and added init.
-            # Keep the older API for supported versions starting with 1.2.
-            if "metric_mds" in signature(MDS).parameters:
-                mds_options.update(metric_mds=True, metric="precomputed", init="random")
-            else:
-                mds_options.update(metric=True, dissimilarity="precomputed")
-            m = MDS(**mds_options)
             proj_trees = m.fit_transform(selected_trees)
 
         else:  # PCA with n_dims=None, or proj_method=None: keep the original representation

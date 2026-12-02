@@ -49,8 +49,8 @@ class BellatrexExplain:
     verbose : int, default=0
         Verbosity level.  ``0`` = silent; ``1`` = summary; ``>=3`` = detailed.
     proj_method : str or None, default="PCA"
-        Dimensionality-reduction method: ``"PCA"``, ``"MDS"``, or ``None``
-        to disable projection.
+        Dimensionality-reduction method applied to rule vectors.  ``None``
+        disables projection.
     dissim_method : str, default="rules"
         Dissimilarity metric used to compare tree rules.
     feature_represent : str, default="weighted"

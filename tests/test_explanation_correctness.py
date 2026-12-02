@@ -6,7 +6,6 @@ import numpy as np
 import pandas as pd
 import pytest
 from bellatrex import BellatrexExplain
-from bellatrex.tree_dissimilarity import TreeDissimilarity
 from bellatrex.tree_extraction import TreeExtraction
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 from sklearn.exceptions import NotFittedError
@@ -236,8 +235,7 @@ def test_search_skips_failed_candidates_without_refitting_winner(
 @pytest.mark.filterwarnings("error::FutureWarning")
 @pytest.mark.parametrize(
     "proj_method,dissim_method,feature_represent",
-    [(None, "trees", "weighted"), ("PCA", "trees", "weighted")]
-    + [("MDS", d, f) for d in ("rules", "trees") for f in ("weighted", "by_samples", "simple")],
+    [(None, "trees", "weighted"), ("PCA", "trees", "weighted")],
 )
 def test_projection_and_representation_options(data, proj_method, dissim_method, feature_represent):
     X, y = data
@@ -252,62 +250,17 @@ def test_projection_and_representation_options(data, proj_method, dissim_method,
     _, selected = candidate.preselect_represent_cluster_trees()
     assert selected.proj_data.shape[0] == 4
     assert np.isfinite(np.asarray(selected.proj_data)).all()
-    if proj_method == "MDS":
-        expected = TreeDissimilarity(
-            clf, "regression", selected.index, dissim_method, feature_represent, candidate.sample
-        ).return_avg_dissim_and_matrix()[1]
-        np.testing.assert_allclose(selected.matrix, expected)
-        np.testing.assert_allclose(selected.matrix, selected.matrix.T)
-        np.testing.assert_allclose(np.diag(selected.matrix), 0)
-        _, repeated = candidate.preselect_represent_cluster_trees()
-        np.testing.assert_allclose(selected.proj_data, repeated.proj_data)
     candidate.main_fit()
     assert len(candidate.final_trees_idx) == 1
     assert candidate.cluster_sizes.sum() == 4
     assert np.isfinite(candidate.score("L2", None))
 
 
-@pytest.mark.parametrize("n_trees", [1, 4])
-def test_mds_handles_stump_rules_without_random_noise(data, n_trees):
-    X, _ = data
-    clf = RandomForestRegressor(n_estimators=4, random_state=0).fit(X, np.ones(len(X)))
-    candidate = extraction(clf, X.iloc[[0]], proj_method="MDS", n_trees=n_trees)
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", RuntimeWarning)
-        candidate.main_fit()
-    assert candidate.score("L2", None) == pytest.approx(1.0)
-
-
-def test_mds_remains_compatible_with_legacy_constructor(monkeypatch, data):
-    X, y = data
-    clf = RandomForestRegressor(n_estimators=4, random_state=0).fit(X, y)
-    candidate = extraction(clf, X.iloc[[0]], proj_method="MDS")
-    seen = {}
-
-    class LegacyMDS:
-        def __init__(self, n_components, metric, n_init, max_iter, random_state, dissimilarity):
-            assert metric is True
-            assert dissimilarity == "precomputed"
-            assert n_init == 4
-            self.n_components = n_components
-
-        def fit_transform(self, matrix):
-            seen["matrix"] = matrix
-            return np.zeros((len(matrix), self.n_components))
-
-    monkeypatch.setattr("bellatrex.tree_extraction.MDS", LegacyMDS)
-    matrix = np.array([[0.0, 1.0], [1.0, 0.0]])
-    projected = candidate.dim_reduction(matrix)
-    np.testing.assert_array_equal(seen["matrix"], matrix)
-    assert projected.shape == (2, 2)
-
-
 def test_degenerate_clusters_are_skipped(data):
     X, _ = data
     explainer = BellatrexExplain(
         RandomForestRegressor(n_estimators=4, random_state=0),
-        proj_method="MDS",
-        p_grid={"n_trees": [4], "n_dims": [2], "n_clusters": [2, 1]},
+        p_grid={"n_trees": [4], "n_dims": [None], "n_clusters": [2, 1]},
     ).fit(X, np.ones(len(X)))
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")

@@ -11,23 +11,6 @@
 
 ### Fixed
 
-- Fixed cosine pre-selection to score every tree using prediction vectors, and
-  fixed cosine and L2 fidelity with current NumPy and array-like oracle values. Cosine
-  now rejects scalar binary, regression, and survival predictions explicitly.
-- Made `explain()` require a successfully fitted explainer and report invalid
-  sample indices and configuration values clearly.
-- `explain()` now requires an integer positional index `idx`; floats such as `3.0`
-  are rejected.
-- Cosine fidelity warns when the reference prediction vector is all zeros.
-- Made serial and parallel searches reject non-finite scores and preserve the
-  fitted winning candidate instead of fitting it a second time.
-- Made MDS handle identical and empty rule representations without NaNs or random
-  distance noise, and use the appropriate MDS API on older and newer scikit-learn
-  versions. Candidates with fewer distinct clusters than requested are
-  skipped; ordinary convergence warnings remain visible, and convergence warnings
-  promoted to exceptions reject the affected candidate.
-- Made `feature_represent="weighted"` and `"by_samples"` equivalent for both rule
-  and full-tree representations, so `dissim_method="trees"` works with defaults.
 - Fixed parallel hyperparameter search so `n_jobs > 1` selects the best successful
   candidate instead of always using a hard-coded fallback.
 - Implemented the documented `proj_method=None` path and made `ys_oracle` accept
@@ -38,6 +21,21 @@
   `FriedmanMSE` criterion class is no longer exposed.
 - Restored the NiceGUI dependency check used by the interactive plotting path.
 - Corrected stale license and version entries in `MANIFEST.in`.
+- Fixed cosine pre-selection to score every tree using prediction vectors, and
+  fixed cosine and L2 fidelity with current NumPy and array-like oracle values. Cosine
+  now rejects scalar binary, regression, and survival predictions explicitly.
+- Made `explain()` require a successfully fitted explainer and report invalid
+  sample indices and configuration values clearly.
+- `explain()` now requires an integer positional index `idx`; floats such as `3.0`
+  are rejected.
+- Cosine fidelity warns when the reference prediction vector is all zeros.
+- Made serial and parallel searches reject non-finite scores and preserve the
+  fitted winning candidate instead of fitting it a second time.
+- Candidates with fewer distinct clusters than requested are skipped; ordinary
+  convergence warnings remain visible, and convergence warnings promoted to
+  exceptions reject the affected candidate.
+- Made `feature_represent="weighted"` and `"by_samples"` equivalent for both rule
+  and full-tree representations, so `dissim_method="trees"` works with defaults.
 
 ### Changed
 
