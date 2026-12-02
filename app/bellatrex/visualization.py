@@ -1,3 +1,4 @@
+import re
 import warnings
 
 import matplotlib.pyplot as plt
@@ -12,6 +13,9 @@ from .visualization_extra import (
     define_relative_position,
     plot_arrow,
 )
+
+_NODE_RECORD = re.compile(r"^\s*node(?:\.\s*\d+|\s+\d+)?\s*:")
+_LEAF_RECORD = re.compile(r"^\s*leaf(?:\.\s*\d+|\s+\d+)?(?:\s*:|\s*$)")
 
 
 def plot_rules(
@@ -450,6 +454,7 @@ def read_rules(file, file_extra=None):
     f_preds = []
     f_baselines = []
     f_weights = []
+    rule = None
     with open(file, "r", encoding="utf-8") as f:
         btrex_rules = f.readlines()
     for line in btrex_rules:
@@ -463,30 +468,36 @@ def read_rules(file, file_extra=None):
             )  # Append as a list
             rule = []
             pred = []
-        if "node" in line:
-            fullrule = line.split(":")[1].strip().strip("\n").split("-->")
-            index_thresh = max([fullrule[0].find(char) for char in ["=", "<", ">"]])
-            fullrule[0] = fullrule[0][0 : index_thresh + 8]
+        # Sample headers may contain "node" or "leaf" in feature names.
+        # Only read records inside a rule block, identified by their line prefix.
+        if rule is not None and _NODE_RECORD.match(line):
+            fullrule = line.split(":", 1)[1].strip().rsplit("-->", 1)
+            index_thresh = max([fullrule[0].rfind(char) for char in ["=", "<", ">"]])
+            value = fullrule[0][index_thresh + 1 :].split()[0]
+            fullrule[0] = f"{fullrule[0][: index_thresh + 1]} {float(value):.5g}"
             rule.append(fullrule[0])
             # Handle multiple comma-separated predictions
             predictions = fullrule[1].split(",")
             pred.extend([float(p.strip()) for p in predictions])
-        if "leaf" in line:
+        if rule is not None and _LEAF_RECORD.match(line):
             f_rules.append(rule)
             f_preds.append(pred)
+            rule = None
 
     if file_extra:
         other_preds = []
+        pred = None
         with open(file_extra, "r", encoding="utf-8") as f:
             btrex_extra = f.readlines()
         for line in btrex_extra:
             if "Baseline prediction" in line:
                 pred = []
-            if "node" in line:
-                pred_values = line.split("-->")[1].strip().split(",")
+            if pred is not None and _NODE_RECORD.match(line):
+                pred_values = line.rsplit("-->", 1)[1].strip().split(",")
                 pred.extend([float(p.strip()) for p in pred_values])
-            if "leaf" in line:
+            if pred is not None and _LEAF_RECORD.match(line):
                 other_preds.append(pred)
+                pred = None
     else:
         other_preds = None
 
