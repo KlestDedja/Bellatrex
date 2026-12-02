@@ -3,6 +3,7 @@ name: Cross-Platform Full Matrix
 on:
   pull_request:
     branches: [ main ]
+    types: [ opened, synchronize, reopened, ready_for_review ]
     paths-ignore: [ "docs/**", "**/*.md" ]
   workflow_dispatch:
 
@@ -34,6 +35,7 @@ jobs:
         run: mypy app/bellatrex
 
   full-matrix-test:
+    if: ${{ !github.event.pull_request.draft }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -56,6 +58,7 @@ jobs:
         run: pytest -q -m "not gui"
 
   gui-test:
+    if: ${{ !github.event.pull_request.draft }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
