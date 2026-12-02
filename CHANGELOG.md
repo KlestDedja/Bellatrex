@@ -24,8 +24,9 @@
 
 ### Changed
 
-- Made tagged releases reject versions that differ from `bellatrex.__version__` or
-  point to commits not contained in `main`.
+- Made tagged releases reject tags that point to commits not contained in `main`.
+- The package version now comes from git tags (`setuptools-scm`) instead of
+  `__version__.py`; every push to `dev` publishes an `X.Y.Z.devN` build to TestPyPI.
 - Moved the non-GUI pytest hook from the commit stage to the push stage, while keeping
   Black, Ruff, and mypy on every commit.
 - Standardized development and quick CI on Python 3.12, while retaining
