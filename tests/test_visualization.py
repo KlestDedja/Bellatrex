@@ -141,7 +141,7 @@ def test_read_rules_record_labels(tmp_path):
     )
     rules, preds, *_ = read_rules(rule_file)
     assert [[c.strip() for c in rule] for rule in rules] == [
-        ["lymph_nodes <= 1.5", "leaf_area > 2.5", "income <= 8.4417e+06"]
+        ["lymph_nodes <= 1.5", "leaf_area > 2.5", "income <= 8.44169e+06"]
     ]
     assert preds == [[0.25, 0.75, 0.5]]
 

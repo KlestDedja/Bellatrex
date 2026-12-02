@@ -87,8 +87,8 @@ git tag vX.Y.Z.devN
 git push origin vX.Y.Z.devN
 ```
 
-`scripts/release.sh vX.Y.Z.devN` runs the same commands; it does **not** edit the
-version string. A version already uploaded to TestPyPI or PyPI cannot be uploaded
+`scripts/release.sh vX.Y.Z.devN` runs the same commands, and first commits a locally
+edited `__version__.py` and pushes `main`; it does **not** edit the version string. A version already uploaded to TestPyPI or PyPI cannot be uploaded
 again, so use the next unused `.devN` instead.
 
 ## Dead-code policy
