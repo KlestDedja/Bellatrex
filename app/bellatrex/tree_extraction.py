@@ -73,7 +73,7 @@ class TreeExtraction:  # is it convenient if it inherits?
     def _validate_options(self):
         """Reject unsupported configuration before starting the candidate search."""
         options = {
-            "proj_method": (self.proj_method, [None, "PCA"]),
+            "proj_method": (self.proj_method, [None, "PCA", "MDS"]),
             "dissim_method": (self.dissim_method, ["rules", "trees"]),
             "feature_represent": (
                 self.feature_represent,
