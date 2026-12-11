@@ -102,8 +102,10 @@ pretty = true
 [tool.setuptools.packages.find]
 where = ["app"]
 
-[tool.setuptools.dynamic]
-version = { attr = "bellatrex.__version__" }
+# Version comes from git: vX.Y.Z on a release tag, next version + .devN after it.
+[tool.setuptools_scm]
+git_describe_command = ["git", "describe", "--dirty", "--tags", "--long", "--match", "v*", "--exclude", "*dev*"]
+local_scheme = "no-local-version"
 
 [tool.setuptools.package-data]
 "bellatrex.datasets" = ["*.csv"]
@@ -120,5 +122,5 @@ skip_covered = true
 
 
 [build-system]
-requires = ["setuptools >= 77.0.3"]
+requires = ["setuptools >= 77.0.3", "setuptools-scm >= 8"]
 build-backend = "setuptools.build_meta"
