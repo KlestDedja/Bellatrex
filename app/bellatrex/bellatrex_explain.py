@@ -50,6 +50,7 @@ class BellatrexExplain:
     proj_method : str or None, default="PCA"
         Dimensionality-reduction method applied to rule vectors.  ``None``
         disables projection.
+        ``"MDS"`` is deprecated and will be removed in 0.5.0.
     dissim_method : str, default="rules"
         Dissimilarity metric used to compare tree rules.
     feature_represent : str, default="weighted"
@@ -106,6 +107,12 @@ class BellatrexExplain:
         self.set_up = set_up if set_up == "auto" else normalize_set_up(set_up)
         self.force_refit = force_refit
         self.proj_method = proj_method
+        if proj_method == "MDS":
+            warnings.warn(
+                'proj_method="MDS" is deprecated and will be removed in 0.5.0; use "PCA".',
+                DeprecationWarning,
+                stacklevel=2,
+            )
         self.dissim_method = dissim_method
         self.feature_represent = feature_represent
         self.p_grid = p_grid if p_grid is not None else {}
