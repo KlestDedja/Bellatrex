@@ -24,7 +24,7 @@
 
 ### Changed
 
-- Removed MDS projection and its pairwise-distance and emergency-noise code.
+- Removed MDS projection (deprecated in 0.4.1) and its pairwise-distance and emergency-noise code.
   PCA is the only supported projection; `proj_method=None` and `n_dims=None`
   still disable projection. Unsupported projection names now raise `ValueError`.
 - Made tagged releases reject versions that differ from `bellatrex.__version__` or
