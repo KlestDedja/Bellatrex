@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Deprecated
+
+- `proj_method="MDS"` now emits a `DeprecationWarning` and will be removed in 0.5.0;
+  use the default `"PCA"`.
+
 ### Added
 
 - Added local pre-commit hooks that mirror the Black, Ruff, mypy, and non-GUI pytest
