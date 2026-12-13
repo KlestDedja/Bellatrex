@@ -42,6 +42,7 @@ compatibility checks for 3.10-3.14, Python 3.10 syntax targets.
   implementation retained after the NiceGUI migration.
 - Made release version comparisons PEP 440-aware and based on PyPI's reported latest
   release rather than unordered JSON keys.
+- Bumped Black to 26.10.1 (fixes a high-severity advisory in Black's GitHub Action).
 
 ### Documentation
 
