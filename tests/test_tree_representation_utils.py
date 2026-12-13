@@ -37,16 +37,7 @@ class DummyClf:
         return self.estimators_[idx]
 
 
-# 1) add_emergency_noise
-@pytest.mark.filterwarnings("ignore:MDS matrix has rank 0")
-def test_add_emergency_noise():
-    mat = np.zeros((3, 3))
-    noisy = tr_utils.add_emergency_noise(mat, noise_level=1e-2)
-    assert noisy.shape == mat.shape
-    assert not np.allclose(noisy, mat)
-
-
-# 2) tree_splits_to_vector
+# tree_splits_to_vector
 def test_tree_splits_to_vector_simple():
     clf = DummyClf()
     vec = tr_utils.tree_splits_to_vector(clf, 0, split_weight="simple")
@@ -114,7 +105,7 @@ def test_tree_splits_to_vector_padding():
     assert np.all(vec[3:] == 0)
 
 
-# 3) rule_splits_to_vector
+# rule_splits_to_vector
 def test_rule_splits_to_vector_simple():
     clf = DummyClf()
     sample = np.array([1, 2, 3])

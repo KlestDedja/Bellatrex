@@ -5,22 +5,7 @@ Created on Thu Feb 25 15:42:47 2021
 @author: u0135479
 """
 
-import warnings
-
 import numpy as np
-
-
-def add_emergency_noise(tree_matrix, noise_level=1e-5):
-    warnings.warn("MDS matrix has rank 0")
-    noise = np.random.standard_normal(size=tree_matrix.shape)
-    # now make noise for distance matrix symmetric:
-    for i in range(tree_matrix.shape[0]):
-        for j in range(i, tree_matrix.shape[1]):
-            if j == i:
-                noise[i, j] = 0
-            else:
-                noise[i, j] = noise[j, i]
-    return tree_matrix + noise * noise_level
 
 
 def tree_splits_to_vector(clf, idx1, split_weight=None):  # it's a SIMILARITY measure
