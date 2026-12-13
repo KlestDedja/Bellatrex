@@ -37,7 +37,7 @@ dev = [
     "pytest",
     "pytest-cov",
     "pytest-xdist",
-    "black == 26.5.1",
+    "black == 26.10.1",
     "ruff == 0.15.22",
     "mypy == 2.3.0",
     "pre-commit == 4.6.0",
