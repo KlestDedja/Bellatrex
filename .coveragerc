@@ -9,8 +9,6 @@ source =
 omit =
     */tests/*
     */__main__.py
-    */bellatrex/gui_*.py
-    bellatrex/gui_*.py
 
 
 # === Parity & cross-platform helpers ===
