@@ -39,6 +39,11 @@ compatibility checks for 3.10-3.14, Python 3.10 syntax targets.
 - Made release version comparisons PEP 440-aware and based on PyPI's reported latest
   release rather than unordered JSON keys.
 
+### Removed
+
+- Dropped support for Python 3.10, which reached end of life in October 2026. The
+  minimum supported version is now Python 3.11.
+
 ### Documentation
 
 - Aligned the roadmap, README, changelog, and script tutorial with the released 0.4.0 API
