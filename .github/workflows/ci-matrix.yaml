@@ -82,3 +82,11 @@ jobs:
           pip install . pytest
       - name: Run GUI tests
         run: pytest -q -m "gui"
+
+  source-is-dev:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Only dev may be merged into main
+        if: github.head_ref != 'dev' || github.event.pull_request.head.repo.full_name != github.repository
+        run: echo "PRs into main must come from dev"; exit 1
