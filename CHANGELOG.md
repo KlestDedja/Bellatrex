@@ -24,6 +24,8 @@
 
 ### Changed
 
+- Replaced Black with `ruff format` as the formatter in the development extra,
+  pre-commit hooks, CI, and editor settings.
 - Made tagged releases reject versions that differ from `bellatrex.__version__` or
   point to commits not contained in `main`.
 - Moved the non-GUI pytest hook from the commit stage to the push stage, while keeping
