@@ -27,6 +27,9 @@
 - Made tagged releases reject tags that point to commits not contained in `main`.
 - The package version now comes from git tags (`setuptools-scm`) instead of
   `__version__.py`; every push to `dev` publishes an `X.Y.Z.devN` build to TestPyPI.
+- The dev → main PR now tests every supported Python version (3.11 and 3.13 on Ubuntu
+  only) and runs GUI tests on the oldest and newest (3.10, 3.14); release tags no longer
+  re-run the test matrix.
 - Moved the non-GUI pytest hook from the commit stage to the push stage, while keeping
   Black, Ruff, and mypy on every commit.
 - Standardized development and quick CI on Python 3.12, while retaining
