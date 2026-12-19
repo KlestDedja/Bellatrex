@@ -110,7 +110,7 @@ class BellatrexExplain:
         if proj_method == "MDS":
             warnings.warn(
                 'proj_method="MDS" is deprecated and will be removed in 0.5.0; use "PCA".',
-                DeprecationWarning,
+                FutureWarning,
                 stacklevel=2,
             )
         self.dissim_method = dissim_method
