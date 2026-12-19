@@ -348,5 +348,5 @@ def test_create_rules_txt_file(monkeypatch, mock_clf, mock_data, tmp_path):
 
 
 def test_mds_projection_is_deprecated(mock_clf):
-    with pytest.warns(DeprecationWarning, match="MDS"):
+    with pytest.warns(FutureWarning, match="MDS.*is deprecated"):
         BellatrexExplain(mock_clf, proj_method="MDS")
