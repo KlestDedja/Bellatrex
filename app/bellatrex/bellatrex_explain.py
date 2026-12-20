@@ -838,6 +838,15 @@ class BellatrexExplain:
 
         _input_validation(rules, preds, baselines, weights)
 
+        # The rule files contain rounded values for human-readable output.
+        # Use the fitted cluster weights and leaf predictions for calculations.
+        cluster_sizes = np.asarray(tuned_method.cluster_sizes)
+        weights = (cluster_sizes / cluster_sizes.sum()).tolist()
+        for rule_preds, tree_idx in zip(preds, tuned_method.final_trees_idx):
+            rule_preds[-1] = predict_helper(
+                tuned_method.clf[tree_idx], tuned_method.sample.values
+            ).item()
+
         if keep_files and self.verbose >= 3:
             print(f"Stored Bellatrex rules in:\n{out_file}")
 
