@@ -45,9 +45,9 @@ DATA_LOADERS = {
 def prepare_fitted_bellatrex(setup, loader):
     X, y = loader(return_X_y=True)
     X_train, X_test, y_train, _ = train_test_split(X, y, test_size=0.3, random_state=0)
-    assert setup == get_auto_setup(
-        y
-    ), f"Automatic task detection failed: found {get_auto_setup(y)} instead of {setup}"
+    assert setup == get_auto_setup(y), (
+        f"Automatic task detection failed: found {get_auto_setup(y)} instead of {setup}"
+    )
 
     if setup.lower() == "survival":
         clf = RandomSurvivalForest(
@@ -156,7 +156,7 @@ def test_create_rules_txt(tmp_path):
 @pytest.mark.gui
 def test_gui_workflow(monkeypatch):
 
-    pytest.importorskip("nicegui", reason="Install Bellatrex[gui] to run GUI tests")
+    pytest.importorskip("nicegui", reason="GUI tests need nicegui, a core Bellatrex dependency")
     nicegui_plots_code = import_module("bellatrex.nicegui_plots_code")
     launch_calls = []
 
@@ -175,8 +175,8 @@ def test_gui_workflow(monkeypatch):
         "launch_nicegui_window",
         fake_launch_nicegui_window,
     )
-    pytest.importorskip("nicegui", reason="Install Bellatrex[gui] to run GUI tests")
-    pytest.importorskip("plotly", reason="Install Bellatrex[gui] to run GUI tests")
+    pytest.importorskip("nicegui", reason="GUI tests need nicegui, a core Bellatrex dependency")
+    pytest.importorskip("plotly", reason="GUI tests need plotly, a core Bellatrex dependency")
 
     for setup, loader in DATA_LOADERS.items():
         btrex_fitted, X_test = prepare_fitted_bellatrex(setup, loader)

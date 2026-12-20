@@ -36,7 +36,6 @@ dev = [
     "pytest",
     "pytest-cov",
     "pytest-xdist",
-    "black == 26.5.1",
     "ruff == 0.15.22",
     "mypy == 2.3.0",
     "pre-commit == 4.6.0",
@@ -48,28 +47,9 @@ dev = [
 # with "bottleneck", # needed for pandas performance (not a requirement! move out from here)
 # and numpyexpr or smth
 
-[tool.black]
-line-length = 100
-target-version = ['py311']
-skip-string-normalization = false
-exclude = '''
-/(
-    \.venv
-  | build
-  | dist
-  | \.git
-  | \.mypy_cache
-  | \.pytest_cache
-  | \.venv
-  | \.tox
-  | __pycache__
-    | tmp[^/]*
-)/
-'''
-
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py312"
 exclude = [
     ".venv",
     ".venv-*",
@@ -81,7 +61,7 @@ exclude = [
 [tool.ruff.lint]
 # E/W: pycodestyle, F: pyflakes, I: isort
 select = ["E", "F", "W", "I"]
-# E501 (line-too-long) is handled by black; E741 (ambiguous var names) too noisy for now
+# E501 (line-too-long) is handled by ruff format; E741 (ambiguous var names) too noisy for now
 ignore = ["E501", "E741"]
 
 [tool.mypy]
@@ -101,8 +81,10 @@ pretty = true
 [tool.setuptools.packages.find]
 where = ["app"]
 
-[tool.setuptools.dynamic]
-version = { attr = "bellatrex.__version__" }
+# Version comes from git: vX.Y.Z on a release tag, next version + .devN after it.
+[tool.setuptools_scm]
+git_describe_command = ["git", "describe", "--dirty", "--tags", "--long", "--match", "v*", "--exclude", "*dev*"]
+local_scheme = "no-local-version"
 
 [tool.setuptools.package-data]
 "bellatrex.datasets" = ["*.csv"]
@@ -119,5 +101,5 @@ skip_covered = true
 
 
 [build-system]
-requires = ["setuptools >= 77.0.3"]
+requires = ["setuptools >= 77.0.3", "setuptools-scm >= 8"]
 build-backend = "setuptools.build_meta"

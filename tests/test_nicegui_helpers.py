@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 matplotlib.use("Agg")
-pytest.importorskip("nicegui", reason="Install Bellatrex[gui] to run GUI tests")
+pytest.importorskip("nicegui", reason="GUI tests need nicegui, a core Bellatrex dependency")
 
 pytestmark = pytest.mark.gui
 
