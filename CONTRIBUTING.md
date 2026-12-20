@@ -60,36 +60,24 @@ versions aligned with `pyproject.toml`.
 
 ## Releasing
 
-Pushing a tag starts the `publish` workflow (`.github/workflows/release.yaml`).
-A development tag `vX.Y.Z.devN` publishes to **TestPyPI** and creates a GitHub
-pre-release; a stable tag `vX.Y.Z` publishes to **PyPI** and creates a GitHub
-release. Opening or merging a PR publishes nothing.
+Every push to `dev` publishes a development build (`X.Y.Z.devN`) to **TestPyPI**.
+The version is derived from git tags by `setuptools-scm`. Pull requests into `dev`
+run the quick CI checks. The `dev` to `main` pull request runs the full supported
+Python and platform test matrix before promotion.
 
-The workflow rejects a tag unless its commit is contained in `main` and
-`app/bellatrex/__version__.py` equals the tag without its `v` prefix. A stable
-version must also be newer than the latest one on PyPI. It then runs the full test
-matrix, the GUI tests and the README link check before building and publishing.
+After the release changes have been reviewed and merged into `main`, tag the promoted
+`dev` commit with a stable version. The `publish` workflow validates the tag and checks
+README links before building and publishing to **PyPI** and creating a GitHub release.
+The stable version must be newer than the latest one on PyPI.
 
-Before tagging, merge a reviewed PR that sets `__version__`, and check the build
-locally:
-
-```bash
-pip install build
-python -m build --sdist --wheel
-```
-
-Then tag from an up-to-date `main`:
+Use the release helper from the repository root:
 
 ```bash
-git switch main
-git pull --ff-only
-git tag vX.Y.Z.devN
-git push origin vX.Y.Z.devN
+bash scripts/release.sh vX.Y.Z
 ```
 
-`scripts/release.sh vX.Y.Z.devN` runs the same commands, and first commits a locally
-edited `__version__.py` and pushes `main`; it does **not** edit the version string. A version already uploaded to TestPyPI or PyPI cannot be uploaded
-again, so use the next unused `.devN` instead.
+The helper checks that `origin/dev` is contained in `origin/main`, creates an annotated
+stable tag on `origin/dev`, and pushes the tag.
 
 ## Dead-code policy
 

@@ -3,6 +3,7 @@ name: Cross-Platform Full Matrix
 on:
   pull_request:
     branches: [ main ]
+    types: [ opened, synchronize, reopened, ready_for_review ]
     paths-ignore: [ "docs/**", "**/*.md" ]
   workflow_dispatch:
 
@@ -34,12 +35,16 @@ jobs:
         run: mypy app/bellatrex
 
   full-matrix-test:
+    if: ${{ !github.event.pull_request.draft }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         os: [ ubuntu-latest, macos-latest, windows-latest ]
-        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        python-version: ["3.10", "3.12", "3.14"]
+        include: # middle versions on Linux only; release.yaml does not re-test
+          - { os: ubuntu-latest, python-version: "3.11" }
+          - { os: ubuntu-latest, python-version: "3.13" }
     runs-on: ${{ matrix.os }}
     name: ${{ matrix.os }} / py${{ matrix.python-version }}
     steps:
@@ -56,12 +61,13 @@ jobs:
         run: pytest -q -m "not gui"
 
   gui-test:
+    if: ${{ !github.event.pull_request.draft }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         os: [ ubuntu-latest, macos-latest, windows-latest ]
-        python-version: ["3.12", "3.14"]
+        python-version: ["3.10", "3.14"] # 3.12 GUI runs in Quick Test on every dev PR
     runs-on: ${{ matrix.os }}
     name: GUI ${{ matrix.os }} / py${{ matrix.python-version }}
     env:
@@ -79,3 +85,11 @@ jobs:
           pip install . pytest
       - name: Run GUI tests
         run: pytest -q -m "gui"
+
+  source-is-dev:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Only dev may be merged into main
+        if: github.head_ref != 'dev' || github.event.pull_request.head.repo.full_name != github.repository
+        run: echo "PRs into main must come from dev"; exit 1
