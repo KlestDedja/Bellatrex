@@ -4,9 +4,11 @@ bellatrex package initializer.
 @author: Klest Dedja
 """
 
+from importlib.metadata import PackageNotFoundError, version
+
 try:
-    from .__version__ import __version__
-except ImportError:
+    __version__ = version("bellatrex")
+except PackageNotFoundError:
     __version__ = "unknown"
 
 from typing import TYPE_CHECKING

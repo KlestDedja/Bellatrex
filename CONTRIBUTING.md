@@ -38,8 +38,8 @@ pytest -q -m "not gui"
 To apply safe automatic formatting and lint fixes:
 
 ```bash
-ruff format app tests tutorial.py
 ruff check --fix app tests tutorial.py
+ruff format app tests tutorial.py
 ```
 
 Ruff owns formatting, linting and import sorting, and mypy owns type

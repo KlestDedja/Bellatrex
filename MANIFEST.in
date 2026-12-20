@@ -1,6 +1,9 @@
 include README.md
 include LICENSE.txt
 recursive-include app/bellatrex/datasets *.csv
+exclude app/*.png
+prune .github
+prune .vscode
 
 global-exclude __pycache__
 global-exclude *.py[cod]
