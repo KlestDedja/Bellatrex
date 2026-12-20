@@ -39,8 +39,8 @@
   re-run the test matrix.
 - Moved the non-GUI pytest hook from the commit stage to the push stage, while keeping
   Ruff formatting, Ruff linting, and mypy on every commit.
-- Standardized development and quick CI on Python 3.12, while retaining
-compatibility checks for 3.10-3.14, Python 3.10 syntax targets.
+- Standardized development, Ruff's syntax target, and quick CI on Python 3.12,
+  while retaining compatibility checks for Python 3.10–3.14.
 - Added Ruff and mypy to development dependencies and quick CI.
 - Added the same Ruff formatting, Ruff linting, and mypy quality gate to pull requests targeting `main`.
 - Pinned quality-tool versions for reproducible CI, removed unused development and
