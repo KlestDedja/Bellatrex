@@ -29,8 +29,12 @@
 
 ### Changed
 
-- Made tagged releases reject versions that differ from `bellatrex.__version__` or
-  point to commits not contained in `main`.
+- Made tagged releases reject tags that point to commits not contained in `main`.
+- The package version now comes from git tags (`setuptools-scm`) instead of
+  `__version__.py`; every push to `dev` publishes an `X.Y.Z.devN` build to TestPyPI.
+- The dev → main PR now tests every supported Python version (3.11 and 3.13 on Ubuntu
+  only) and runs GUI tests on the oldest and newest (3.10, 3.14); release tags no longer
+  re-run the test matrix.
 - Moved the non-GUI pytest hook from the commit stage to the push stage, while keeping
   Black, Ruff, and mypy on every commit.
 - Standardized development and quick CI on Python 3.12, while retaining
@@ -43,6 +47,8 @@ compatibility checks for 3.10-3.14, Python 3.10 syntax targets.
   implementation retained after the NiceGUI migration.
 - Made release version comparisons PEP 440-aware and based on PyPI's reported latest
   release rather than unordered JSON keys.
+- Bumped Black to 26.10.1 (fixes a high-severity advisory in Black's GitHub Action).
+- The source distribution no longer ships the README images or the `.github` and `.vscode` folders (1.3 MB → 0.15 MB).
 
 ### Documentation
 

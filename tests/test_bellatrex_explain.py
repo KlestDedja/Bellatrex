@@ -185,7 +185,7 @@ def test_bellatrex_explain_plot_overview(mock_clf, mock_data):
 
 @pytest.mark.gui
 def test_plot_overview_gui_show_false_does_not_launch_window(monkeypatch, tmp_path):
-    pytest.importorskip("nicegui", reason="Install Bellatrex[gui] to run GUI tests")
+    pytest.importorskip("nicegui", reason="GUI tests need nicegui, a core Bellatrex dependency")
 
     class FakeTunedMethod:
         final_trees_idx = []
