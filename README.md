@@ -67,13 +67,13 @@ The current support of Bellatrex focuses on Random Forest models implemented via
 
 ## Installation
 
-Bellatrex supports Python 3.11 through 3.14 and is available on PyPI:
+Bellatrex supports Python 3.10 and newer and is available on PyPI:
 
 ```bash
 pip install bellatrex
 ```
 
-Bellatrex remains compatible with, and release-tested on, Python 3.11 through 3.14.
+Bellatrex remains compatible with, and release-tested on, Python 3.10 through 3.14.
 
 If this step fails and you don't find a solution immediately, please [open an issue](https://github.com/KlestDedja/Bellatrex/issues). In the meantime, you can also try to [clone](https://github.com/KlestDedja/Bellatrex) the repository manually.
 

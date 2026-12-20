@@ -34,13 +34,13 @@
 - Made tagged releases reject tags that point to commits not contained in `main`.
 - The package version now comes from git tags (`setuptools-scm`) instead of
   `__version__.py`; every push to `dev` publishes an `X.Y.Z.devN` build to TestPyPI.
-- The dev → main PR now tests every supported Python version (3.13 on Ubuntu
-  only) and runs GUI tests on the oldest and newest (3.11, 3.14); release tags no longer
+- The dev → main PR now tests every supported Python version (3.11 and 3.13 on Ubuntu
+  only) and runs GUI tests on the oldest and newest (3.10, 3.14); release tags no longer
   re-run the test matrix.
 - Moved the non-GUI pytest hook from the commit stage to the push stage, while keeping
   Ruff formatting, Ruff linting, and mypy on every commit.
 - Standardized development, Ruff's syntax target, and quick CI on Python 3.12,
-  while retaining compatibility checks for Python 3.11–3.14.
+  while retaining compatibility checks for Python 3.10–3.14.
 - Added Ruff and mypy to development dependencies and quick CI.
 - Added the same Ruff formatting, Ruff linting, and mypy quality gate to pull requests targeting `main`.
 - Pinned quality-tool versions for reproducible CI, removed unused development and
@@ -50,11 +50,6 @@
 - Made release version comparisons PEP 440-aware and based on PyPI's reported latest
   release rather than unordered JSON keys.
 - The source distribution no longer ships the README images or the `.github` and `.vscode` folders (1.3 MB → 0.15 MB).
-
-### Removed
-
-- Dropped support for Python 3.10, which reached end of life in October 2026. The
-  minimum supported version is now Python 3.11.
 
 ### Documentation
 

@@ -20,7 +20,7 @@ shift over time.
 - Updated and simplified `tutorial.ipynb` and `tutorial.py` for the 0.4.0 API.
 - Added consistent local and Codecov coverage reporting and repaired release-facing links.
 - Standardized quick CI and development tooling on Python 3.12 while retaining the
-  Python 3.11–3.14 release compatibility matrix.
+  Python 3.10–3.14 release compatibility matrix.
 - Enforced Ruff formatting and linting, and mypy in quick CI and on pull requests targeting `main`.
 - Added local pre-commit hooks for Ruff formatting and linting, mypy, and the non-GUI pytest suite.
 - Added automated README link checks for documentation changes and as a required
