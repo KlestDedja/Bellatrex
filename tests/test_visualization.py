@@ -113,7 +113,21 @@ leaf
 
 @pytest.mark.parametrize(
     "feature_name",
-    "lymph_nodes|node_count|leaf_area|node|leaf|node: count|leaf: area|age>65".split("|"),
+    [
+        "lymph_nodes",
+        "node_count",
+        "leaf_area",
+        "node",
+        "leaf",
+        "node: count",
+        "leaf: area",
+        "age>65",
+        "x:y",
+        "RULE WEIGHT",
+        "Baseline prediction",
+        "RULE WEIGHT: 0.25",
+        "Baseline prediction: 1",
+    ],
 )
 def test_read_rules_feature_names_round_trip(tmp_path, feature_name):
     X = pd.DataFrame({feature_name: [0.0, 1.0, 2.0, 3.0]})
@@ -130,12 +144,28 @@ def test_read_rules_feature_names_round_trip(tmp_path, feature_name):
     assert (preds, baselines, weights, other_preds) == ([[1.0]], [[0.5]], [1.0], [[1.0]])
 
 
+def test_plot_preserves_small_split_threshold(tmp_path, monkeypatch):
+    monkeypatch.setenv("BELLATREX_EXPLAIN_DIR", str(tmp_path))
+    X = pd.DataFrame({"a": [0.0, 0.0, 1e-5, 1e-5]})
+    forest = RandomForestRegressor(n_estimators=1, bootstrap=False, random_state=0)
+    grid = {"n_trees": [1], "n_dims": [None], "n_clusters": [1]}
+    explainer = BellatrexExplain(forest, p_grid=grid).fit(X, [0, 0, 1, 1]).explain(X, 0)
+    fig, axes = explainer.plot_visuals(show=False)
+    try:
+        fig.canvas.draw()
+        labels = [text.get_text() for text in axes[0, 0].texts]
+        (threshold,) = [float(label.split()[-1]) for label in labels if label.startswith("a ")]
+        assert threshold == pytest.approx(forest[0].tree_.threshold[0], rel=1e-5)
+    finally:
+        plt.close(fig)
+
+
 def test_read_rules_record_labels(tmp_path):
     rule_file = tmp_path / "rules.txt"
     rule_file.write_text(
         "lymph_nodes | leaf_area\nRULE WEIGHT: 1.0\nBaseline prediction: 0.5\n"
         "node.   0: lymph_nodes <= 1.5 --> 0.25\n"
-        "node.   1: leaf_area > 2.5 --> 0.75\n"
+        "node.   1: leaf_area > 2.5 (val=3.0) --> 0.75\n"
         "node.   2: income <= 8.44169e+06 --> 0.5\nleaf.   3:\n",
         encoding="utf-8",
     )

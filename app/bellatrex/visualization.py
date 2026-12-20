@@ -429,6 +429,16 @@ def parse(rulesplit):
     return rulesplit
 
 
+def _rule_lines(path):
+    """Skip the feature-name row even when a name looks like a complete record."""
+    with open(path, encoding="utf-8") as stream:
+        for line in stream:
+            if line.startswith("#") and line.strip("# \r\n") == "SAMPLE":
+                next(stream, None)
+            else:
+                yield line
+
+
 def read_rules(file, file_extra=None):
     """
     Reads and parses rules, predictions, baselines, and weights from a given file,
@@ -455,12 +465,10 @@ def read_rules(file, file_extra=None):
     f_baselines = []
     f_weights = []
     rule = None
-    with open(file, "r", encoding="utf-8") as f:
-        btrex_rules = f.readlines()
-    for line in btrex_rules:
-        if "RULE WEIGHT" in line:
+    for line in _rule_lines(file):
+        if line.lstrip(" #\t").startswith("RULE WEIGHT:"):
             f_weights.append(float(line.split(":")[1].strip("\n").strip(" #")))
-        if "Baseline prediction" in line:
+        if line.lstrip().startswith("Baseline prediction:"):
             # Handle multiple comma-separated baseline predictions
             baseline_values = line.split(":")[1].strip(" \n").split(",")
             f_baselines.append(
@@ -472,10 +480,11 @@ def read_rules(file, file_extra=None):
         # Only read records inside a rule block, identified by their line prefix.
         if rule is not None and _NODE_RECORD.match(line):
             fullrule = line.split(":", 1)[1].strip().rsplit("-->", 1)
-            index_thresh = max([fullrule[0].rfind(char) for char in ["=", "<", ">"]])
-            value = fullrule[0][index_thresh + 1 :].split()[0]
-            fullrule[0] = f"{fullrule[0][: index_thresh + 1]} {float(value):.5g}"
-            rule.append(fullrule[0])
+            # An optional trailing sample value can contain its own equals sign.
+            condition = re.sub(r"\s+\(val=[^()]*\)\s*$", "", fullrule[0])
+            index_thresh = max(condition.rfind(char) for char in "=<>")
+            value = condition[index_thresh + 1 :].split()[0]
+            rule.append(f"{condition[: index_thresh + 1]} {float(value):.5g}")
             # Handle multiple comma-separated predictions
             predictions = fullrule[1].split(",")
             pred.extend([float(p.strip()) for p in predictions])
@@ -487,10 +496,8 @@ def read_rules(file, file_extra=None):
     if file_extra:
         other_preds = []
         pred = None
-        with open(file_extra, "r", encoding="utf-8") as f:
-            btrex_extra = f.readlines()
-        for line in btrex_extra:
-            if "Baseline prediction" in line:
+        for line in _rule_lines(file_extra):
+            if line.lstrip().startswith("Baseline prediction:"):
                 pred = []
             if pred is not None and _NODE_RECORD.match(line):
                 pred_values = line.rsplit("-->", 1)[1].strip().split(",")
