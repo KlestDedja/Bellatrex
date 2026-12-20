@@ -21,8 +21,8 @@ shift over time.
 - Added consistent local and Codecov coverage reporting and repaired release-facing links.
 - Standardized quick CI and development tooling on Python 3.12 while retaining the
   Python 3.10–3.14 release compatibility matrix.
-- Enforced Black, Ruff, and mypy in quick CI and on pull requests targeting `main`.
-- Added local pre-commit hooks for Black, Ruff, mypy, and the non-GUI pytest suite.
+- Enforced Ruff formatting and linting, and mypy in quick CI and on pull requests targeting `main`.
+- Added local pre-commit hooks for Ruff formatting and linting, mypy, and the non-GUI pytest suite.
 - Added automated README link checks for documentation changes and as a required
   release gate.
 

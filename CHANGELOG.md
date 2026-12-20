@@ -9,7 +9,7 @@
 
 ### Added
 
-- Added local pre-commit hooks that mirror the Black, Ruff, mypy, and non-GUI pytest
+- Added local pre-commit hooks that mirror the Ruff formatting and linting, mypy, and non-GUI pytest
   checks enforced in CI.
 - Added automated README link validation on documentation changes and before release
   artifacts can be built and published.
@@ -29,6 +29,8 @@
 
 ### Changed
 
+- Replaced Black with Ruff for code formatting, consolidating formatting, linting,
+  and import sorting in one development tool across pre-commit, CI, and editor settings.
 - Made tagged releases reject tags that point to commits not contained in `main`.
 - The package version now comes from git tags (`setuptools-scm`) instead of
   `__version__.py`; every push to `dev` publishes an `X.Y.Z.devN` build to TestPyPI.
@@ -36,18 +38,17 @@
   only) and runs GUI tests on the oldest and newest (3.10, 3.14); release tags no longer
   re-run the test matrix.
 - Moved the non-GUI pytest hook from the commit stage to the push stage, while keeping
-  Black, Ruff, and mypy on every commit.
+  Ruff formatting, Ruff linting, and mypy on every commit.
 - Standardized development and quick CI on Python 3.12, while retaining
 compatibility checks for 3.10-3.14, Python 3.10 syntax targets.
 - Added Ruff and mypy to development dependencies and quick CI.
-- Added the same Black, Ruff, and mypy quality gate to pull requests targeting `main`.
+- Added the same Ruff formatting, Ruff linting, and mypy quality gate to pull requests targeting `main`.
 - Pinned quality-tool versions for reproducible CI, removed unused development and
   transitive dependency declarations, and simplified test-job installations.
 - Modernized the package license metadata and removed the unreachable DearPyGUI
   implementation retained after the NiceGUI migration.
 - Made release version comparisons PEP 440-aware and based on PyPI's reported latest
   release rather than unordered JSON keys.
-- Bumped Black to 26.10.1 (fixes a high-severity advisory in Black's GitHub Action).
 - The source distribution no longer ships the README images or the `.github` and `.vscode` folders (1.3 MB → 0.15 MB).
 
 ### Documentation

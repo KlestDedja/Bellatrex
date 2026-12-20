@@ -9,7 +9,7 @@ Closes #
 
 ## Checklist
 <!-- Delete lines that don't apply. -->
-- [ ] `black`, `ruff` and `mypy` pass (or `pre-commit run --all-files`)
+- [ ] `ruff format --check`, `ruff check` and `mypy` pass (or `pre-commit run --all-files`)
 - [ ] `pytest -q -m "not gui"` passes; tests added or updated
 - [ ] GUI / plots checked by hand (only if `_nicegui` or plotting code changed)
 - [ ] `CHANGELOG.md` entry under `[Unreleased]` (Added / Fixed / Changed)
