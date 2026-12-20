@@ -28,7 +28,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install ".[dev]"
       - name: Format check
-        run: black --check app tests tutorial.py
+        run: ruff format --check app tests tutorial.py
       - name: Ruff check
         run: ruff check app tests tutorial.py
       - name: Mypy check
