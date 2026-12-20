@@ -11,8 +11,10 @@ from uuid import uuid4
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib import colormaps
+from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.colorbar import Colorbar
 from matplotlib.colors import BoundaryNorm, LinearSegmentedColormap
+from matplotlib.figure import Figure
 from matplotlib.ticker import FuncFormatter
 from sklearn.decomposition import PCA
 
@@ -27,6 +29,10 @@ SIZE_SIMPLE = 9.0
 SIZE_SELECTED = 15.0
 PLOT_WIDTH = 520
 PLOT_HEIGHT = 430
+# At 90 dpi the largest tree uses just under 80 MiB for one RGBA buffer.
+TREE_DPI = 90
+MAX_TREE_WIDTH = 80
+MAX_TREE_HEIGHT = 32
 COLORBAR_FIGSIZE = (1.94, 4.84)
 COLORBAR_DPI = 110
 CLUSTER_COLORBAR_CAX_RECT = (0.40, 0.06, 0.18, 0.88)
@@ -55,6 +61,20 @@ def print_tree_rule(tree_index, render_context: dict) -> None:
     rule_print_inline(clf[int(tree_index)], sample)
 
 
+def _tree_figsize(tree, depth: int, n_outputs: int) -> tuple[float, float]:
+    """Bound the raster canvas while allowing extra lines for multi-output labels."""
+    # The exporter draws one extra row of placeholders below a depth cutoff.
+    leaves = min(tree.n_leaves, MAX_TREE_WIDTH)
+    if depth < tree.max_depth and depth < MAX_TREE_WIDTH.bit_length():
+        leaves = min(leaves, 2 ** (depth + 1))
+
+    height = max(4.0, 1.5 * (depth + 1))
+    if n_outputs > 3:
+        height *= 0.92 + 0.08 * n_outputs
+    height = min(height, MAX_TREE_HEIGHT)
+    return max(10.0, leaves, 2 * height), height
+
+
 def render_tree_image(tree_index, render_context: dict) -> tuple[bytes, str]:
     """Render one selected tree as PNG bytes and return its display title."""
 
@@ -67,34 +87,28 @@ def render_tree_image(tree_index, render_context: dict) -> tuple[bytes, str]:
     tree_index = int(tree_index)
     the_tree = clf[tree_index]
 
-    if max_depth is not None:
-        real_plot_leaves = max(the_tree.tree_.n_leaves, 2 ** (max_depth - 1))
-        real_plot_depth = min(the_tree.tree_.max_depth, max_depth)
-    else:
-        real_plot_leaves = the_tree.tree_.n_leaves
-        real_plot_depth = the_tree.tree_.max_depth
-
-    smart_width = max(10, 1.0 * real_plot_leaves)
-    smart_height = max(4, 1.5 * (real_plot_depth + 1))
-    if clf.n_outputs_ > 3:
-        smart_height = smart_height * (0.92 + 0.08 * clf.n_outputs_)
-    smart_width = max(smart_width, 2 * smart_height)
-
-    figure, axis = plt.subplots(figsize=(smart_width, smart_height), dpi=90)
+    tree = the_tree.tree_
+    depth = tree.max_depth if max_depth is None else min(tree.max_depth, max_depth)
+    # Survival forests count time points as outputs but display one hazard per node.
+    n_outputs = 1 if hasattr(clf, "unique_times_") else clf.n_outputs_
+    figure = Figure(figsize=_tree_figsize(tree, depth, n_outputs), dpi=TREE_DPI)
+    canvas = FigureCanvasAgg(figure)
+    axis = figure.subplots()
+    title = f"Tree {tree_index} for sample index {sample_index}"
+    figure.suptitle(title, fontsize=min(30, 10 + int(1.3 * depth)))
+    # Set the final axes size before the exporter positions labels in pixels.
+    axis.set_axis_off()
+    figure.tight_layout()
     plot_tree_patched(
         the_tree,
         max_depth=max_depth,
         feature_names=feature_names,
-        fontsize=8,
+        fontsize=None,
         ax=axis,
     )
-    title = f"Tree {tree_index} for sample index {sample_index}"
-    axis.set_title(title, fontsize=10 + int(1.3 * real_plot_depth))
-    figure.tight_layout()
 
     image_buffer = io.BytesIO()
-    figure.savefig(image_buffer, bbox_inches="tight", format="png")
-    plt.close(figure)
+    canvas.print_png(image_buffer)
     return image_buffer.getvalue(), title
 
 
