@@ -16,6 +16,7 @@ from .visualization_extra import (
 
 _NODE_RECORD = re.compile(r"^\s*node(?:\.\s*\d+|\s+\d+)?\s*:")
 _LEAF_RECORD = re.compile(r"^\s*leaf(?:\.\s*\d+|\s+\d+)?(?:\s*:|\s*$)")
+_SAMPLE_VALUE = re.compile(r"\s+\(val=[^()]*\)\s*$")
 
 
 def plot_rules(
@@ -407,25 +408,15 @@ def plot_rules(
 def parse(rulesplit):
     """Parses a rulesplit outputted by Bellatrex into a form suitable for visualization."""
 
-    # 1) Replace special characters by LaTeX symbols
-    rulesplit = rulesplit.replace("≤", r"$\leq$")
-    rulesplit = rulesplit.replace("<=", r"$\leq$")
-    rulesplit = rulesplit.replace("≥", r"$\geq$")
-    rulesplit = rulesplit.replace(">=", r"$\geq$")
-
-    # 2) Remove information related to the current value, situated after the threshold value (right hand side)
-    end_math_idx = rulesplit.rfind("$") + 1
-    if end_math_idx and end_math_idx < len(rulesplit):
-        # Get the substring after the last closing dollar sign
-        right_substring = rulesplit[end_math_idx:]
-        # Check and process for "(" in the substring after the last $
-        if "(" in right_substring:
-            # Find the last "(" in the substring and adjust it relative to the whole string
-            last_paren_index = right_substring.rfind("(") + end_math_idx
-
-            # Update rulesplit without the part after the last "("
-            rulesplit = rulesplit[:last_paren_index].strip()
-
+    # Round only the final numeric threshold, never digits in the feature name.
+    rulesplit = _SAMPLE_VALUE.sub("", rulesplit)
+    rulesplit = re.sub(
+        r"([<>]=?|[≤≥])\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*$",
+        lambda m: f"{m[1]} {float(m[2]):.6g}",
+        rulesplit,
+    )
+    rulesplit = rulesplit.replace("≤", r"$\leq$").replace("<=", r"$\leq$")
+    rulesplit = rulesplit.replace("≥", r"$\geq$").replace(">=", r"$\geq$")
     return rulesplit
 
 
@@ -479,15 +470,9 @@ def read_rules(file, file_extra=None):
         # Sample headers may contain "node" or "leaf" in feature names.
         # Only read records inside a rule block, identified by their line prefix.
         if rule is not None and _NODE_RECORD.match(line):
-            fullrule = line.split(":", 1)[1].strip().rsplit("-->", 1)
-            # An optional trailing sample value can contain its own equals sign.
-            condition = re.sub(r"\s+\(val=[^()]*\)\s*$", "", fullrule[0])
-            index_thresh = max(condition.rfind(char) for char in "=<>")
-            value = condition[index_thresh + 1 :].split()[0]
-            rule.append(f"{condition[: index_thresh + 1]} {float(value):.5g}")
-            # Handle multiple comma-separated predictions
-            predictions = fullrule[1].split(",")
-            pred.extend([float(p.strip()) for p in predictions])
+            condition, predictions = line.split(":", 1)[1].rsplit("-->", 1)
+            rule.append(_SAMPLE_VALUE.sub("", condition.strip()))
+            pred.extend(float(p) for p in predictions.split(","))
         if rule is not None and _LEAF_RECORD.match(line):
             f_rules.append(rule)
             f_preds.append(pred)

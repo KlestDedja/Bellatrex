@@ -16,16 +16,14 @@
 
 ### Fixed
 
-- Fixed rule-file parsing for feature names containing `node` or `leaf`, including
-  `lymph_nodes`, in selected and extra rules. Sample headers no longer get mistaken
-  for tree records, colons in feature names are preserved, names with `<`, `>` or `=`
-  keep their threshold, and thresholds keep their exponent (e.g. `8.4417e+06`).
 - Fixed parallel hyperparameter search so `n_jobs > 1` selects the best successful
   candidate instead of always using a hard-coded fallback.
 - Implemented the documented `proj_method=None` path and made `ys_oracle` accept
   pandas and NumPy-like inputs.
 - Made partial `p_grid` values preserve unspecified defaults and reject invalid
   `n_jobs` values early.
+- Preserved split thresholds in rule files and rounded them only in plot labels.
+  Feature names containing rule markers, colons or comparisons now parse correctly.
 - Restored tree-plot compatibility with newer scikit-learn releases where the private
   `FriedmanMSE` criterion class is no longer exposed.
 - Restored the NiceGUI dependency check used by the interactive plotting path.

@@ -150,12 +150,14 @@ def test_plot_preserves_small_split_threshold(tmp_path, monkeypatch):
     forest = RandomForestRegressor(n_estimators=1, bootstrap=False, random_state=0)
     grid = {"n_trees": [1], "n_dims": [None], "n_clusters": [1]}
     explainer = BellatrexExplain(forest, p_grid=grid).fit(X, [0, 0, 1, 1]).explain(X, 0)
+    rules, *_ = read_rules(*explainer.create_rules_txt())
+    assert float(rules[0][0].split()[-1]) == forest[0].tree_.threshold[0]
     fig, axes = explainer.plot_visuals(show=False)
     try:
         fig.canvas.draw()
         labels = [text.get_text() for text in axes[0, 0].texts]
         (threshold,) = [float(label.split()[-1]) for label in labels if label.startswith("a ")]
-        assert threshold == pytest.approx(forest[0].tree_.threshold[0], rel=1e-5)
+        assert threshold == 5e-6
     finally:
         plt.close(fig)
 
@@ -165,15 +167,16 @@ def test_read_rules_record_labels(tmp_path):
     rule_file.write_text(
         "lymph_nodes | leaf_area\nRULE WEIGHT: 1.0\nBaseline prediction: 0.5\n"
         "node.   0: lymph_nodes <= 1.5 --> 0.25\n"
-        "node.   1: leaf_area > 2.5 (val=3.0) --> 0.75\n"
+        "node.   1: leaf_area > 1.23456 (val=1.23458) --> 0.75\n"
         "node.   2: income <= 8.44169e+06 --> 0.5\nleaf.   3:\n",
         encoding="utf-8",
     )
     rules, preds, *_ = read_rules(rule_file)
     assert [[c.strip() for c in rule] for rule in rules] == [
-        ["lymph_nodes <= 1.5", "leaf_area > 2.5", "income <= 8.4417e+06"]
+        ["lymph_nodes <= 1.5", "leaf_area > 1.23456", "income <= 8.44169e+06"]
     ]
     assert preds == [[0.25, 0.75, 0.5]]
+    assert parse(rules[0][1]) == "leaf_area > 1.23456"
 
 
 def test_create_rules_and_plot_with_node_feature_name(tmp_path, monkeypatch):
