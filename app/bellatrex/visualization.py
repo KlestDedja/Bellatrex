@@ -1,5 +1,6 @@
 import re
 import warnings
+from decimal import ROUND_CEILING, ROUND_FLOOR, Context
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -408,11 +409,17 @@ def plot_rules(
 def parse(rulesplit):
     """Parses a rulesplit outputted by Bellatrex into a form suitable for visualization."""
 
-    # Round only the final numeric threshold, never digits in the feature name.
+    def format_threshold(match):
+        # Round outward so the sample still satisfies the displayed inequality.
+        op, value = match.groups()
+        rounding = ROUND_FLOOR if op in (">", ">=", "≥") else ROUND_CEILING
+        threshold = Context(prec=6, rounding=rounding).create_decimal(value)
+        return f"{op} {float(threshold):.6g}"
+
     rulesplit = _SAMPLE_VALUE.sub("", rulesplit)
     rulesplit = re.sub(
         r"([<>]=?|[≤≥])\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*$",
-        lambda m: f"{m[1]} {float(m[2]):.6g}",
+        format_threshold,
         rulesplit,
     )
     rulesplit = rulesplit.replace("≤", r"$\leq$").replace("<=", r"$\leq$")

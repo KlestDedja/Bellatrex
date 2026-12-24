@@ -144,6 +144,13 @@ def test_read_rules_feature_names_round_trip(tmp_path, feature_name):
     assert (preds, baselines, weights, other_preds) == ([[1.0]], [[0.5]], [1.0], [[1.0]])
 
 
+def test_plot_rounds_thresholds_outward():
+    assert parse("a > 1.2345669865608215") == "a > 1.23456"
+    assert parse("a <= 1.234561") == r"a $\leq$ 1.23457"
+    assert parse("a > -1.234561e-8") == "a > -1.23457e-08"
+    assert parse("a <= -1.234567") == r"a $\leq$ -1.23456"
+
+
 def test_plot_preserves_small_split_threshold(tmp_path, monkeypatch):
     monkeypatch.setenv("BELLATREX_EXPLAIN_DIR", str(tmp_path))
     X = pd.DataFrame({"a": [0.0, 0.0, 1e-5, 1e-5]})
