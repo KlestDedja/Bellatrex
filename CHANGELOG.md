@@ -16,6 +16,8 @@
 
 ### Fixed
 
+- Bounded GUI tree image sizes and stopped scaling survival trees by the number of
+  time points, preventing multi-gigabyte image allocations.
 - Fixed parallel hyperparameter search so `n_jobs > 1` selects the best successful
   candidate instead of always using a hard-coded fallback.
 - Implemented the documented `proj_method=None` path and made `ys_oracle` accept
