@@ -504,11 +504,8 @@ def rule_to_file(clf_i, sample, rule_weight, max_features_print, f):
             if is_traversed_node[node] == 1 and sample[tree_.feature[node]] <= threshold:
                 is_traversed_node[node] = 0  # otherwise it will keep printing this rulesplit
                 child_node = tree_.children_left[node]
-                threshold_str = frmt_pretty_print(threshold, 6)
                 partial_preds_str = frmt_pretty_print(partial_preds[child_node], 6)
-                f.write(
-                    f"node.{node:4}: {indent} {name} <= {threshold_str}  --> {partial_preds_str}\n"
-                )
+                f.write(f"node.{node:4}: {indent} {name} <= {threshold}  --> {partial_preds_str}\n")
 
                 recurse_print(
                     child_node, depth + 1, tree_, sample, feature_names, is_traversed_node, f
@@ -517,11 +514,8 @@ def rule_to_file(clf_i, sample, rule_weight, max_features_print, f):
             if is_traversed_node[node] == 1 and sample[tree_.feature[node]] > threshold:
                 is_traversed_node[node] = 0
                 child_node = tree_.children_right[node]
-                threshold_str = frmt_pretty_print(threshold, 6)
                 partial_preds_str = frmt_pretty_print(partial_preds[child_node], 6)
-                f.write(
-                    f"node.{node:4}: {indent} {name} >  {threshold_str}  --> {partial_preds_str}\n"
-                )
+                f.write(f"node.{node:4}: {indent} {name} >  {threshold}  --> {partial_preds_str}\n")
 
                 recurse_print(
                     child_node, depth + 1, tree_, sample, feature_names, is_traversed_node, f

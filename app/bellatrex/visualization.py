@@ -1,4 +1,6 @@
+import re
 import warnings
+from decimal import ROUND_CEILING, ROUND_FLOOR, Context
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -12,6 +14,10 @@ from .visualization_extra import (
     define_relative_position,
     plot_arrow,
 )
+
+_NODE_RECORD = re.compile(r"^\s*node(?:\.\s*\d+|\s+\d+)?\s*:")
+_LEAF_RECORD = re.compile(r"^\s*leaf(?:\.\s*\d+|\s+\d+)?(?:\s*:|\s*$)")
+_SAMPLE_VALUE = re.compile(r"\s+\(val=[^()]*\)\s*$")
 
 
 def plot_rules(
@@ -403,26 +409,32 @@ def plot_rules(
 def parse(rulesplit):
     """Parses a rulesplit outputted by Bellatrex into a form suitable for visualization."""
 
-    # 1) Replace special characters by LaTeX symbols
-    rulesplit = rulesplit.replace("≤", r"$\leq$")
-    rulesplit = rulesplit.replace("<=", r"$\leq$")
-    rulesplit = rulesplit.replace("≥", r"$\geq$")
-    rulesplit = rulesplit.replace(">=", r"$\geq$")
+    def format_threshold(match):
+        # Round outward so the sample still satisfies the displayed inequality.
+        op, value = match.groups()
+        rounding = ROUND_FLOOR if op in (">", ">=", "≥") else ROUND_CEILING
+        threshold = Context(prec=6, rounding=rounding).create_decimal(value)
+        return f"{op} {float(threshold):.6g}"
 
-    # 2) Remove information related to the current value, situated after the threshold value (right hand side)
-    end_math_idx = rulesplit.rfind("$") + 1
-    if end_math_idx and end_math_idx < len(rulesplit):
-        # Get the substring after the last closing dollar sign
-        right_substring = rulesplit[end_math_idx:]
-        # Check and process for "(" in the substring after the last $
-        if "(" in right_substring:
-            # Find the last "(" in the substring and adjust it relative to the whole string
-            last_paren_index = right_substring.rfind("(") + end_math_idx
-
-            # Update rulesplit without the part after the last "("
-            rulesplit = rulesplit[:last_paren_index].strip()
-
+    rulesplit = _SAMPLE_VALUE.sub("", rulesplit)
+    rulesplit = re.sub(
+        r"([<>]=?|[≤≥])\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*$",
+        format_threshold,
+        rulesplit,
+    )
+    rulesplit = rulesplit.replace("≤", r"$\leq$").replace("<=", r"$\leq$")
+    rulesplit = rulesplit.replace("≥", r"$\geq$").replace(">=", r"$\geq$")
     return rulesplit
+
+
+def _rule_lines(path):
+    """Skip the feature-name row even when a name looks like a complete record."""
+    with open(path, encoding="utf-8") as stream:
+        for line in stream:
+            if line.startswith("#") and line.strip("# \r\n") == "SAMPLE":
+                next(stream, None)
+            else:
+                yield line
 
 
 def read_rules(file, file_extra=None):
@@ -450,12 +462,11 @@ def read_rules(file, file_extra=None):
     f_preds = []
     f_baselines = []
     f_weights = []
-    with open(file, "r", encoding="utf-8") as f:
-        btrex_rules = f.readlines()
-    for line in btrex_rules:
-        if "RULE WEIGHT" in line:
+    rule = None
+    for line in _rule_lines(file):
+        if line.lstrip(" #\t").startswith("RULE WEIGHT:"):
             f_weights.append(float(line.split(":")[1].strip("\n").strip(" #")))
-        if "Baseline prediction" in line:
+        if line.lstrip().startswith("Baseline prediction:"):
             # Handle multiple comma-separated baseline predictions
             baseline_values = line.split(":")[1].strip(" \n").split(",")
             f_baselines.append(
@@ -463,30 +474,29 @@ def read_rules(file, file_extra=None):
             )  # Append as a list
             rule = []
             pred = []
-        if "node" in line:
-            fullrule = line.split(":")[1].strip().strip("\n").split("-->")
-            index_thresh = max([fullrule[0].find(char) for char in ["=", "<", ">"]])
-            fullrule[0] = fullrule[0][0 : index_thresh + 8]
-            rule.append(fullrule[0])
-            # Handle multiple comma-separated predictions
-            predictions = fullrule[1].split(",")
-            pred.extend([float(p.strip()) for p in predictions])
-        if "leaf" in line:
+        # Sample headers may contain "node" or "leaf" in feature names.
+        # Only read records inside a rule block, identified by their line prefix.
+        if rule is not None and _NODE_RECORD.match(line):
+            condition, predictions = line.split(":", 1)[1].rsplit("-->", 1)
+            rule.append(_SAMPLE_VALUE.sub("", condition.strip()))
+            pred.extend(float(p) for p in predictions.split(","))
+        if rule is not None and _LEAF_RECORD.match(line):
             f_rules.append(rule)
             f_preds.append(pred)
+            rule = None
 
     if file_extra:
         other_preds = []
-        with open(file_extra, "r", encoding="utf-8") as f:
-            btrex_extra = f.readlines()
-        for line in btrex_extra:
-            if "Baseline prediction" in line:
+        pred = None
+        for line in _rule_lines(file_extra):
+            if line.lstrip().startswith("Baseline prediction:"):
                 pred = []
-            if "node" in line:
-                pred_values = line.split("-->")[1].strip().split(",")
+            if pred is not None and _NODE_RECORD.match(line):
+                pred_values = line.rsplit("-->", 1)[1].strip().split(",")
                 pred.extend([float(p.strip()) for p in pred_values])
-            if "leaf" in line:
+            if pred is not None and _LEAF_RECORD.match(line):
                 other_preds.append(pred)
+                pred = None
     else:
         other_preds = None
 
