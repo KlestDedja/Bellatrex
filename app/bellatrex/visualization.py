@@ -162,7 +162,8 @@ def plot_rules(
         ax.tick_params(axis="y", labelsize=base_fontsize)
         ax.grid(axis="x", zorder=-99, alpha=0.5)
         ax.set_title(
-            f"Selected rule {i + 1}\n (weight = {100 * weights[i]:.0f}%)", fontsize=base_fontsize
+            f"Selected rule {i + 1}\n (weight = {100 * weights[i]:.{tot_digits}g}%)",
+            fontsize=base_fontsize,
         )  # (weighted {weights[i]:.2f})")
 
     plt.subplots_adjust(wspace=0.12)
@@ -367,10 +368,11 @@ def plot_rules(
     final_pred_str = frmt_pretty_print(final_pred, tot_digits)
     final_pred_str = f"Bellatrex weighted prediction: {final_pred_str}"
     final_pred_str += (
-        " (= "
+        " (≈ "
         + " + ".join(
             [
-                rf"{frmt_pretty_print(preds[i][-1], tot_digits)}" rf"$\times${weights[i]:.2f}"
+                rf"{frmt_pretty_print(preds[i][-1], tot_digits)}"
+                rf"$\times${weights[i]:.{tot_digits}g}"
                 for i in range(len(rules))
             ]
         )

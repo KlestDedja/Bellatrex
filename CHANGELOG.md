@@ -28,6 +28,8 @@
   `FriedmanMSE` criterion class is no longer exposed.
 - Restored the NiceGUI dependency check used by the interactive plotting path.
 - Corrected stale license and version entries in `MANIFEST.in`.
+- Fixed rule plots to calculate the Bellatrex prediction using full-precision
+  cluster weights and leaf predictions, with rounding applied to display labels.
 
 ### Changed
 
