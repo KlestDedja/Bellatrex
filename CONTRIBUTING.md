@@ -58,6 +58,23 @@ Ruff and mypy run before each commit. The longer non-GUI pytest suite runs befor
 each push. The hooks use the active development environment, which keeps their dependency
 versions aligned with `pyproject.toml`.
 
+## Releasing
+
+Every push to `dev` publishes a development build to TestPyPI. Check the
+release notes against the merged changes and finalize the corresponding
+section of [CHANGELOG.md](CHANGELOG.md) before promoting `dev` to `main`.
+The promotion PR runs the full test matrix.
+
+After promotion, confirm that `origin/dev` still points to the tested commit.
+Choose a stable version newer than the latest on PyPI. From the repository
+root, replace `vX.Y.Z` with that version and run `bash scripts/release.sh vX.Y.Z`.
+The helper fetches the remote branches, checks that `origin/main` contains
+`origin/dev`, then creates and pushes an annotated tag on `origin/dev`.
+
+`setuptools-scm` derives the package version from the tag. The `publish`
+workflow checks the tag, version and README links before building the
+distributions, publishing to PyPI and creating the GitHub release.
+
 ## Dead-code policy
 
 Ruff blocks unused imports and unused local variables. Broader tools such as Vulture
